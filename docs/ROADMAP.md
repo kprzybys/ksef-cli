@@ -40,7 +40,7 @@ potoki, sekrety nigdy w argumentach.
 ## Priorytet niski
 
 - [ ] PKCS#11 na macOS (karta/token przez kryptografię Apple albo OpenSSL z Homebrew).
-- [ ] Kod wyjścia 2 dla błędu użycia (zgodnie z konwencją), uzupełnianie poleceń w powłoce (completion).
+- [ ] Uzupełnianie poleceń w powłoce (completion).
 - [ ] `ksef --version` z wersją biblioteki MF.
 - [ ] Lista i unieważnianie aktywnych sesji uwierzytelnienia; `upo --json`.
 - [ ] Uprawnienia (np. nadanie biuru rachunkowemu), limity API, dane testowe (tylko TEST).
@@ -48,6 +48,7 @@ potoki, sekrety nigdy w argumentach.
 
 ## Zrobione w 0.1.5
 
+- [x] Kod wyjścia 2 dla błędu użycia (błędy parsowania i walidacji argumentów wiersza poleceń).
 - [x] `list`: daty bez godziny i ISO 8601 bez strefy w czasie polskim (`Europe/Warsaw`, jak w `send`), nie w strefie
   maszyny — cron na serwerze w UTC.
 
