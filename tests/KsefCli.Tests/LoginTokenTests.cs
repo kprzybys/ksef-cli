@@ -42,6 +42,15 @@ public class LoginTokenTests
         return ksef;
     }
 
+    private static void WritePrivateFile(string path, string content)
+    {
+        File.WriteAllText(path, content);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -51,13 +60,14 @@ public class LoginTokenTests
         using TempDir dir = new();
         // Plik z pustym wierszem na początku i końcem wiersza — tak go zostawia edytor albo `echo`.
         string file = dir.File("token");
-        File.WriteAllText(file, $"\n{Token}\n");
+        WritePrivateFile(file, $"\n{Token}\n");
 
         CliResult login = fromStdin
             ? await ksef.RunAsync(dir.Path, Encoding.UTF8.GetBytes($"{Token}\n"), "login", "--nip", Nip, "--token-file", "-")
             : await ksef.RunAsync(dir.Path, "login", "--nip", Nip, "--token-file", file);
 
         Assert.True(login.ExitCode == 0, login.Stderr);
+        Assert.Equal("", login.Stderr);
         Assert.Empty(login.StdoutBytes);
 
         FakeRequest submission = Assert.Single(ksef.RequestsTo("POST", "auth/ksef-token"));
@@ -76,13 +86,55 @@ public class LoginTokenTests
         Assert.Equal(Reference, (string?)saved["referenceNumber"]);
     }
 
+    [Theory]
+    [InlineData(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead)]
+    [InlineData(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead)]
+    [InlineData(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.OtherRead)]
+    [InlineData(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.OtherExecute)]
+    public async Task Login_TokenFileAccessibleByOthers_WarnsAndStillSucceeds(UnixFileMode mode)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "prawa plików tylko na systemach uniksowych");
+        using FakeKsef ksef = AuthenticatingKsef();
+        using TempDir dir = new();
+        string file = dir.File("token");
+        File.WriteAllText(file, $"{Token}\n");
+        File.SetUnixFileMode(file, mode);
+
+        CliResult login = await ksef.RunAsync(dir.Path, "login", "--nip", Nip, "--token-file", file);
+
+        Assert.Equal(0, login.ExitCode);
+        Assert.Empty(login.StdoutBytes);
+        Assert.StartsWith("ksef: ostrzeżenie: ", login.Stderr, StringComparison.Ordinal);
+        Assert.Contains($"chmod 600 {file}", login.Stderr, StringComparison.Ordinal);
+        Assert.DoesNotContain("0123456789abcdef", login.Stderr, StringComparison.Ordinal);
+        Assert.Equal(0, (await ksef.RunAsync(dir.Path, "session")).ExitCode);
+    }
+
+    [Theory]
+    [InlineData(UnixFileMode.UserRead | UnixFileMode.UserWrite)]
+    [InlineData(UnixFileMode.UserRead)]
+    public async Task Login_TokenFilePrivate_NoWarning(UnixFileMode mode)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "prawa plików tylko na systemach uniksowych");
+        using FakeKsef ksef = AuthenticatingKsef();
+        using TempDir dir = new();
+        string file = dir.File("token");
+        File.WriteAllText(file, $"{Token}\n");
+        File.SetUnixFileMode(file, mode);
+
+        CliResult login = await ksef.RunAsync(dir.Path, "login", "--nip", Nip, "--token-file", file);
+
+        Assert.True(login.ExitCode == 0, login.Stderr);
+        Assert.Equal("", login.Stderr);
+    }
+
     [Fact]
     public async Task Login_Token_Rejected_ShowsKsefReasonAndSavesNothing()
     {
         using FakeKsef ksef = AuthenticatingKsef(450, "Uwierzytelnianie zakończone niepowodzeniem z powodu błędnego tokenu");
         using TempDir dir = new();
         string file = dir.File("token");
-        File.WriteAllText(file, Token);
+        WritePrivateFile(file, Token);
 
         CliResult login = await ksef.RunAsync(dir.Path, "login", "--nip", Nip, "--token-file", file);
 
@@ -102,7 +154,7 @@ public class LoginTokenTests
         using FakeKsef ksef = AuthenticatingKsef(450, "Uwierzytelnianie zakończone niepowodzeniem z powodu błędnego tokenu");
         using TempDir dir = new();
         string file = dir.File("token");
-        File.WriteAllText(file, Token);
+        WritePrivateFile(file, Token);
 
         CliResult login = await ksef.RunAsync(dir.Path, "-e", "prod", "login", "--nip", Nip, "--token-file", file);
 

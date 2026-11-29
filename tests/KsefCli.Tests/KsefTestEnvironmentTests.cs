@@ -143,6 +143,10 @@ public class KsefTestEnvironmentTests : IDisposable
 
         string tokenFile = Path.Combine(runtime.Path, "ksef-token");
         File.WriteAllText(tokenFile, token.Token + "\n");
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(tokenFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
         CliResult login = await Ksef("login", "--nip", nip, "--token-file", tokenFile);
         Assert.True(login.ExitCode == 0, login.Stderr);
         Assert.Empty(login.StdoutBytes);
