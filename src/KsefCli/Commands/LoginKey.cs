@@ -67,6 +67,7 @@ public static partial class LoginCommand
                 CliIo.Error($"{CliIo.DisplayName(pinFile)}: brak PIN-u.");
                 return false;
             }
+            CliIo.WarnIfAccessibleByOthers(pinFile);
         }
 
         bool viaProvider = key.Via is { } via

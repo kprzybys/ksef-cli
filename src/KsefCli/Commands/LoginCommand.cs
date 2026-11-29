@@ -162,6 +162,7 @@ public static partial class LoginCommand
             CliIo.Error($"{CliIo.DisplayName(tokenPath)}: brak tokenu KSeF.");
             return 1;
         }
+        CliIo.WarnIfAccessibleByOthers(tokenPath);
 
         try
         {

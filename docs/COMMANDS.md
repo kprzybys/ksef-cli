@@ -11,8 +11,8 @@
 | `ksef session [-a] [--json]` | nie | Lokalne sesje: środowisko, NIP, ważność, opis środowiska (bez tokenów). Bez `-e` i `KSEF_ENV` — ze wszystkich środowisk. Kod wyjścia 1, gdy brak sesji. |
 | `ksef list [--subject buyer\|seller\|third\|authorized] [--from D] [--to D] [--date-type issue\|invoicing\|storage] [--json]` | tak | Metadane faktur z KSeF. Domyślnie faktury otrzymane (`buyer`) od 1. dnia bieżącego miesiąca. TSV bez nagłówka: numer KSeF, numer faktury, data wystawienia, NIP i nazwa sprzedawcy, identyfikator i nazwa nabywcy, brutto, waluta. Daty `RRRR-MM-DD` (czas lokalny, „do” włącznie) albo ISO 8601. Zakres dłuższy niż limit KSeF (100 dni) dzielony automatycznie; wynik obcięty przez KSeF do 10 000 pozycji pobierany dalej od ostatniej daty, bez powtórek. Pusty wynik to kod 0. |
 | `ksef send [pliki\|-]... [--json]` | tak | Wysyła faktury FA(3) w jednej sesji interaktywnej i czeka na numery KSeF. Najpierw ta sama kontrola co `validate` oraz data wystawienia nie z przyszłości — jeśli któryś plik jej nie przejdzie, nie wysyła nic. Gdy KSeF zgłosi sesję tymczasowo niedostępną (21184), wysyła dalej w nowej sesji. Gdy odpowiedź na wysyłkę nie dotrze (sieć, limit czasu, błąd bramy 408/5xx bez kodu KSeF), szuka faktury w sesji po skrócie SHA-256 — przyjętą podaje z numerem KSeF zamiast zgłaszać jako niewysłaną. Wynik TSV: numer KSeF, plik, numer sesji (do UPO); odrzucone (np. 440 duplikat z `originalKsefNumber`) na stderr. Faktura, której stanu nie da się ustalić (odpowiedź nie dotarła i nie widać jej w sesji, brak statusu, przerwanie), ma na stderr „STATUS NIEZNANY” z numerem referencyjnym, a w `--json` pole `statusUnknown` — **przed ponowną wysyłką sprawdź ją** (`ksef list --subject seller --date-type invoicing`), bo może już być wystawiona. „nie wysłano” znaczy, że do KSeF nie poszła (np. po 21184 nie dało się otworzyć nowej sesji). Ctrl+C/SIGTERM: kończy wysyłkę, wypisuje stan każdej faktury, zamyka sesje. Kod wyjścia: 0 wszystkie przyjęte, 1 jest błąd, 130 przerwano. |
-| `ksef get [numery\|-]... [-d katalog]` | tak | XML faktur po numerze KSeF — bajt w bajt to, co wysłał wystawca. Numery z argumentów albo ze stdin (pierwsza kolumna TSV, więc `ksef list \| ksef get -d faktury/` działa bez `cut`). Jeden numer bez `-d`: XML na stdout. Z `-d`: pliki `<numer KSeF>.xml` (zapis atomowy), ścieżki na stdout; już pobrane pomija bez sieci. Faktura przyjęta przed chwilą, jeszcze niedostępna (KSeF 21165), jest pobierana ponownie do 1 min. Kod wyjścia: 0 wszystkie pobrane, 1 jest błąd. |
-| `ksef upo [numery\|-]... [--session S] [--collective] [-d katalog]` | tak | Urzędowe Poświadczenie Odbioru (XML z podpisem MF). Dla faktur: numer KSeF + numer sesji wysyłki — wejście w formacie `ksef send` (numer KSeF, plik, sesja), więc `ksef send *.xml \| ksef upo -d upo/` działa wprost; numery bez kolumny sesji biorą `--session`. `--collective`: zbiorcze UPO sesji. UPO faktury KSeF wydaje razem z numerem KSeF, także gdy sesja jest jeszcze otwarta (np. przez inny program); zbiorcze UPO powstaje dopiero po zamknięciu sesji — przy otwartej `--collective` od razu to zgłasza, przy zamkniętej czeka (do 3 min). Jedno UPO na stdout, kilka do `-d` (`<numer KSeF>.upo.xml`, `<sesja>.upo.xml`). Kod wyjścia: 0 wszystkie pobrane, 1 jest błąd. |
+| `ksef get [numery\|-]... [-d katalog]` | tak | XML faktur po numerze KSeF — bajt w bajt to, co wysłał wystawca. Numery z argumentów albo ze stdin (pierwsza kolumna TSV, więc `ksef list \| ksef get -d faktury/` działa bez `cut`). Jeden numer bez `-d`: XML na stdout. Z `-d`: pliki `<numer KSeF>.xml` (zapis atomowy, prawa 0600), ścieżki na stdout; już pobrane pomija bez sieci. Faktura przyjęta przed chwilą, jeszcze niedostępna (KSeF 21165), jest pobierana ponownie do 1 min. Kod wyjścia: 0 wszystkie pobrane, 1 jest błąd. |
+| `ksef upo [numery\|-]... [--session S] [--collective] [-d katalog]` | tak | Urzędowe Poświadczenie Odbioru (XML z podpisem MF). Dla faktur: numer KSeF + numer sesji wysyłki — wejście w formacie `ksef send` (numer KSeF, plik, sesja), więc `ksef send *.xml \| ksef upo -d upo/` działa wprost; numery bez kolumny sesji biorą `--session`. `--collective`: zbiorcze UPO sesji. UPO faktury KSeF wydaje razem z numerem KSeF, także gdy sesja jest jeszcze otwarta (np. przez inny program); zbiorcze UPO powstaje dopiero po zamknięciu sesji — przy otwartej `--collective` od razu to zgłasza, przy zamkniętej czeka (do 3 min). Jedno UPO na stdout, kilka do `-d` (`<numer KSeF>.upo.xml`, `<sesja>.upo.xml`, zapis atomowy, prawa 0600). Kod wyjścia: 0 wszystkie pobrane, 1 jest błąd. |
 
 ## Zasady
 
@@ -91,8 +91,9 @@ ksef login --nip 5908996669 --token-file ~/.config/ksef/token   # albo z pliku (
 ```
 
 Token jest sekretem, więc `ksef` przyjmuje go tylko z pliku albo stdin, nigdy jako argument (byłby widoczny
-w `ps` i historii powłoki). Liczy się pierwszy niepusty wiersz. KSeF dostaje token zaszyfrowany kluczem
-publicznym MF razem z czasem wyzwania.
+w `ps` i historii powłoki). Liczy się pierwszy niepusty wiersz. Gdy plik z `--token-file` jest dostępny dla
+grupy lub innych, `ksef` wypisuje ostrzeżenie na stderr (z podpowiedzią `chmod 600`) i loguje się dalej.
+KSeF dostaje token zaszyfrowany kluczem publicznym MF razem z czasem wyzwania.
 
 Trzecia — podpis innym programem (Profil Zaufany, aplikacja do podpisu kwalifikowanego na karcie):
 `ksef` wypisuje niepodpisane żądanie z wyzwaniem KSeF, a po podpisaniu je wysyła.
@@ -116,7 +117,8 @@ ksef login --nip 5908996669 --cert cert.pem --key 'pkcs11:token=Karta;object=Pod
 ```
 
 - PIN tylko z pliku albo stdin (`--pin-file`, pierwszy niepusty wiersz, spacje się liczą), nigdy jako argument
-  ani w `--key` (`pin-value=` jest odrzucane). Komunikaty modułów PKCS#11 przechwytujemy przy każdej operacji
+  ani w `--key` (`pin-value=` jest odrzucane). Gdy plik z `--pin-file` jest dostępny dla grupy lub innych,
+  `ksef` wypisuje ostrzeżenie na stderr (z podpowiedzią `chmod 600`) i działa dalej. Komunikaty modułów PKCS#11 przechwytujemy przy każdej operacji
   na kluczu, więc udane logowanie jest ciche, a przy błędzie PIN jest zamaskowany. Zły PIN wychodzi przed
   połączeniem z KSeF (próbny podpis).
 - `--key-via engine` (libp11, pakiet `libengine-pkcs11-openssl`) albo `provider` (`pkcs11-provider`).

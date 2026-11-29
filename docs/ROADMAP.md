@@ -16,7 +16,6 @@ potoki, sekrety nigdy w argumentach.
 - [ ] `logout`: usunąć sesję lokalnie także wtedy, gdy KSeF odrzuci unieważnienie (token już unieważniony).
 - [ ] `list`: daty bez godziny w czasie polskim (jak w `send`), nie w strefie maszyny — cron na serwerze w UTC.
 - [ ] `get` i `upo`: błąd sieci przy jednej pozycji nie przerywa całej partii (dziś tylko błędy KSeF są per pozycja).
-- [ ] Ostrzeżenie, gdy `--token-file`/`--pin-file` jest czytelny dla innych; pliki faktur i UPO z prawami 0600.
 
 - [ ] `ksef export --state PLIK` — eksport asynchroniczny (paczki ZIP) z przyrostowym pobieraniem od HWM i jawnym
   plikiem stanu; wynik do potoku (`| ksef get`). MF zaleca eksport zamiast serii pojedynczych pobrań (limit 64/h).
@@ -46,6 +45,11 @@ potoki, sekrety nigdy w argumentach.
 - [ ] Lista i unieważnianie aktywnych sesji uwierzytelnienia; `upo --json`.
 - [ ] Uprawnienia (np. nadanie biuru rachunkowemu), limity API, dane testowe (tylko TEST).
 - [ ] `cert verify` — kontrola certyfikatu i klucza (próbny podpis, w tym KOD II).
+
+## Zrobione w 0.1.5
+
+- [x] Ostrzeżenie na stderr (`chmod 600`), gdy `--token-file` lub `--pin-file` jest dostępny dla grupy lub innych;
+  pliki faktur, UPO i inne pliki zapisywane przez `CliIo` tworzone atomowo z prawami 0600.
 
 ## Zrobione w 0.1.4
 

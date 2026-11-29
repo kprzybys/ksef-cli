@@ -19,6 +19,11 @@ public static class CliIo
 {
     public const string StdStream = "-";
 
+    private const UnixFileMode PrivateFileMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+    private const UnixFileMode GroupOrOtherPermissions =
+        UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute |
+        UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
+
     private static readonly JsonSerializerOptions JsonOptions = KsefJson.Configure(new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true,
@@ -47,12 +52,12 @@ public static class CliIo
         return buffer.ToArray();
     }
 
-    /// <summary>Zapisuje gotowy wynik naraz, żeby błąd w trakcie nie zostawił połowy pliku.</summary>
+    /// <summary>Zapisuje gotowy wynik naraz, żeby błąd w trakcie nie zostawił połowy pliku; na Uniksie z prawami 0600.</summary>
     public static void WriteAllBytes(string path, byte[] content)
     {
         if (path != StdStream)
         {
-            File.WriteAllBytes(path, content);
+            WriteFileAtomically(path, content);
             return;
         }
         using Stream stdout = Console.OpenStandardOutput();
@@ -81,12 +86,41 @@ public static class CliIo
         return identifiers;
     }
 
-    /// <summary>Zapis przez plik tymczasowy i zmianę nazwy — przerwany zapis nie zostawia uciętego pliku.</summary>
+    /// <summary>
+    /// Zapis przez plik tymczasowy (na Uniksie tworzony od razu z prawami 0600) i zmianę nazwy — przerwany zapis
+    /// nie zostawia uciętego pliku, a nadpisanie istniejącego też daje prawa 0600.
+    /// </summary>
     public static void WriteFileAtomically(string path, byte[] content)
     {
-        string temp = path + ".tmp";
-        File.WriteAllBytes(temp, content);
-        File.Move(temp, path, overwrite: true);
+        string temp = $"{path}.{Guid.NewGuid():N}.tmp";
+        FileStreamOptions options = new()
+        {
+            Mode = FileMode.CreateNew,
+            Access = FileAccess.Write,
+        };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = PrivateFileMode;
+        }
+        try
+        {
+            using (FileStream file = new(temp, options))
+            {
+                file.Write(content);
+            }
+            File.Move(temp, path, overwrite: true);
+        }
+        catch
+        {
+            try
+            {
+                File.Delete(temp);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+            throw;
+        }
     }
 
     /// <summary>Typ wyniku musi być w <see cref="CliJsonContext"/>.</summary>
@@ -94,4 +128,32 @@ public static class CliIo
         Console.Out.WriteLine(JsonSerializer.Serialize(value, (JsonTypeInfo<T>)JsonOptions.GetTypeInfo(typeof(T))));
 
     public static void Error(string message) => Console.Error.WriteLine($"ksef: {message}");
+
+    public static void Warning(string message) => Console.Error.WriteLine($"ksef: ostrzeżenie: {message}");
+
+    /// <summary>
+    /// Ostrzega na stderr, gdy plik z sekretem (token, PIN) ma jakiekolwiek prawa dla grupy lub innych.
+    /// Nie przerywa działania; pomija `-` (stdin) oraz Windows.
+    /// </summary>
+    public static void WarnIfAccessibleByOthers(string path)
+    {
+        if (path == StdStream || OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        UnixFileMode mode;
+        try
+        {
+            mode = File.GetUnixFileMode(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
+        if ((mode & GroupOrOtherPermissions) != UnixFileMode.None)
+        {
+            string octal = Convert.ToString((int)mode & 0x1FF, 8).PadLeft(4, '0');
+            Warning($"{path} ma prawa {octal} (dostępny dla grupy lub innych) — ogranicz dostęp: chmod 600 {path}");
+        }
+    }
 }

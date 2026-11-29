@@ -28,6 +28,10 @@ internal sealed class SoftHsmToken : IDisposable
         CertificateFile = dir.File("cert.pem");
         PinFile = dir.File("pin");
         File.WriteAllText(PinFile, pin + "\n");
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(PinFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
     }
 
     public string TokenPin { get; }
@@ -167,6 +171,10 @@ public class LoginPkcs11Tests
         using TempDir dir = new();
         string pinFile = dir.File("pin");
         await File.WriteAllTextAsync(pinFile, "480613", TestContext.Current.CancellationToken);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(pinFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
 
         CliResult login = await ksef.RunAsync(dir.Path, null, token.Environment,
             "login", "--nip", Nip, "--cert", token.CertificateFile, "--key", token.Uri, "--pin-file", pinFile, "--key-via", "engine");
@@ -175,6 +183,24 @@ public class LoginPkcs11Tests
         Assert.StartsWith($"ksef: {token.Uri}: nie udało się użyć klucza", login.Stderr, StringComparison.Ordinal);
         Assert.DoesNotContain("480613", login.Stderr, StringComparison.Ordinal);
         Assert.Empty(ksef.RequestsTo("POST", "auth/challenge"));
+    }
+
+    [Fact]
+    public async Task Login_PinFileAccessibleByOthers_WarnsAndStillSucceeds()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "prawa plików tylko na systemach uniksowych");
+        using SoftHsmToken token = await SoftHsmToken.CreateAsync(Nip);
+        using FakeKsef ksef = LoginExternalTests.AuthenticatingKsef();
+        using TempDir dir = new();
+        File.SetUnixFileMode(token.PinFile, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+
+        CliResult login = await ksef.RunAsync(dir.Path, null, token.Environment,
+            "login", "--nip", Nip, "--cert", token.CertificateFile, "--key", token.Uri, "--pin-file", token.PinFile, "--key-via", "engine");
+
+        Assert.Equal(0, login.ExitCode);
+        Assert.StartsWith("ksef: ostrzeżenie: ", login.Stderr, StringComparison.Ordinal);
+        Assert.Contains($"chmod 600 {token.PinFile}", login.Stderr, StringComparison.Ordinal);
+        Assert.DoesNotContain(SoftHsmToken.Pin, login.Stderr, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -200,6 +226,10 @@ public class LoginPkcs11Tests
         using TempDir dir = new();
         string pinFile = dir.File("pin");
         await File.WriteAllTextAsync(pinFile, "480613", TestContext.Current.CancellationToken);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(pinFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
 
         CliResult login = await ksef.RunAsync(dir.Path, null, token.Environment,
             "login", "--nip", Nip, "--cert", token.CertificateFile, "--key", token.Uri, "--pin-file", pinFile, "--key-via", "provider");
@@ -258,6 +288,10 @@ public class LoginKeyOptionTests
         string cert = dir.File("cert.pem");
         string pin = dir.File("pin");
         await File.WriteAllTextAsync(pin, "1234", TestContext.Current.CancellationToken);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(pin, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
         Assert.Equal(0, (await Ksef.RunAsync(dir.Path, "cert", "new", "--nip", "5908996669", "-o", cert)).ExitCode);
         string empty = dir.File("brak-modulow");
         Directory.CreateDirectory(empty);
@@ -277,5 +311,53 @@ public class LoginKeyOptionTests
         string[] accepted = via == "engine" ? [expected, "nie ma engine'ów (usunięte od OpenSSL 4)"] : [expected];
         Assert.Contains(accepted, a => result.Stderr.Contains(a, StringComparison.Ordinal));
         Assert.Contains(alternative, result.Stderr, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Login_PinFileAccessibleByOthers_WarnsWithoutRevealingPin()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS(), "PKCS#11 tylko na Linuksie");
+        using TempDir dir = new();
+        string cert = dir.File("cert.pem");
+        string pin = dir.File("pin");
+        await File.WriteAllTextAsync(pin, "918273\n", TestContext.Current.CancellationToken);
+        File.SetUnixFileMode(pin, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+        Assert.Equal(0, (await Ksef.RunAsync(dir.Path, "cert", "new", "--nip", "5908996669", "-o", cert)).ExitCode);
+        string empty = dir.File("brak-modulow");
+        Directory.CreateDirectory(empty);
+        Dictionary<string, string> environment = new(StringComparer.Ordinal) { ["OPENSSL_ENGINES"] = empty, ["OPENSSL_MODULES"] = empty };
+
+        CliResult result = await Ksef.RunAsync(dir.Path, null, environment,
+            "login", "--nip", "5908996669", "--cert", cert, "--key", SoftHsmToken.KeyUri, "--pin-file", pin, "--key-via", "provider");
+
+        Assert.StartsWith("ksef: ostrzeżenie: ", result.Stderr, StringComparison.Ordinal);
+        Assert.Contains($"chmod 600 {pin}", result.Stderr, StringComparison.Ordinal);
+        Assert.DoesNotContain("918273", result.Stderr, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Login_PinFilePrivateOrStdin_NoPermissionWarning(bool fromStdin)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS(), "PKCS#11 tylko na Linuksie");
+        using TempDir dir = new();
+        string cert = dir.File("cert.pem");
+        string pin = dir.File("pin");
+        await File.WriteAllTextAsync(pin, "918273\n", TestContext.Current.CancellationToken);
+        File.SetUnixFileMode(pin, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        Assert.Equal(0, (await Ksef.RunAsync(dir.Path, "cert", "new", "--nip", "5908996669", "-o", cert)).ExitCode);
+        string empty = dir.File("brak-modulow");
+        Directory.CreateDirectory(empty);
+        Dictionary<string, string> environment = new(StringComparer.Ordinal) { ["OPENSSL_ENGINES"] = empty, ["OPENSSL_MODULES"] = empty };
+
+        CliResult result = fromStdin
+            ? await Ksef.RunAsync(dir.Path, System.Text.Encoding.UTF8.GetBytes("918273\n"), environment,
+                "login", "--nip", "5908996669", "--cert", cert, "--key", SoftHsmToken.KeyUri, "--pin-file", "-", "--key-via", "provider")
+            : await Ksef.RunAsync(dir.Path, null, environment,
+                "login", "--nip", "5908996669", "--cert", cert, "--key", SoftHsmToken.KeyUri, "--pin-file", pin, "--key-via", "provider");
+
+        Assert.DoesNotContain("ostrzeżenie", result.Stderr, StringComparison.Ordinal);
+        Assert.DoesNotContain("chmod 600", result.Stderr, StringComparison.Ordinal);
     }
 }
