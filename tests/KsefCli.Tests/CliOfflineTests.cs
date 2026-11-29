@@ -213,7 +213,7 @@ public class CliOfflineTests : IDisposable
     {
         CliResult result = await Ksef.RunAsync(dir.Path, "cert", "new", "--nip", nip);
 
-        Assert.NotEqual(0, result.ExitCode);
+        Assert.Equal(2, result.ExitCode);
         Assert.Contains("Niepoprawny NIP", result.Stderr);
         Assert.DoesNotContain("PRIVATE KEY", result.Stdout);
     }
@@ -312,7 +312,7 @@ public class CliOfflineTests : IDisposable
     {
         CliResult result = await Ksef.RunAsync(dir.Path, "list", option, value);
 
-        Assert.NotEqual(0, result.ExitCode);
+        Assert.Equal(2, result.ExitCode);
         Assert.Contains(value, result.Stderr);
     }
 
@@ -533,7 +533,7 @@ public class CliOfflineTests : IDisposable
     {
         CliResult result = await Ksef.RunAsync(dir.Path, null, KsefEnv("prd"), "session");
 
-        Assert.Equal(1, result.ExitCode);
+        Assert.Equal(2, result.ExitCode);
         Assert.Contains("Nieznane środowisko: KSEF_ENV=prd. Dozwolone: test, demo, prod.", result.Stderr);
     }
 
@@ -581,8 +581,40 @@ public class CliOfflineTests : IDisposable
     {
         CliResult result = await Ksef.RunAsync(dir.Path, "session", "-e", "prd");
 
-        Assert.NotEqual(0, result.ExitCode);
+        Assert.Equal(2, result.ExitCode);
         Assert.Contains("prd", result.Stderr);
+    }
+
+    // --- błędy użycia (kod wyjścia 2) ---
+
+    [Theory]
+    [InlineData("nieznana")]
+    [InlineData("--nieznana")]
+    [InlineData("session", "--nieznana")]
+    [InlineData("login", "--nip")]
+    [InlineData("show", "-o")]
+    [InlineData("cert", "new")]
+    [InlineData("--env", "nieznane", "session")]
+    public async Task UsageError_ReturnsExitCode2_WithoutStackTrace(params string[] args)
+    {
+        CliResult result = await Ksef.RunAsync(dir.Path, args);
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.NotEmpty(result.Stderr);
+        Assert.DoesNotContain("Unhandled exception", result.Stderr);
+        Assert.DoesNotContain("   at ", result.Stderr);
+    }
+
+    [Theory]
+    [InlineData("--help")]
+    [InlineData("login", "--help")]
+    public async Task Help_ReturnsExitCode0(params string[] args)
+    {
+        CliResult result = await Ksef.RunAsync(dir.Path, args);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Stderr);
+        Assert.NotEmpty(result.Stdout);
     }
 
     private static async Task<CliResult> RunInPseudoTerminalAsync(string command)

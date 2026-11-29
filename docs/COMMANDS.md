@@ -25,6 +25,13 @@ Nie wystawia faktur, nie księguje i nie trzyma własnej bazy — to zadania inn
 - stałe kody wyjścia, żadnych pytań interaktywnych;
 - sekrety nigdy w argumentach wywołania.
 
+| Kod | Znaczenie |
+|---|---|
+| `0` | Sukces |
+| `1` | Błąd wykonania (sieć, KSeF, plik, walidacja faktury w `validate`, brak sesji) |
+| `2` | Błąd użycia (nieznana komenda lub opcja, brak wymaganego argumentu, niepoprawna wartość opcji); w `ksef status` kod `2` oznacza też, że KSeF jest niedostępny lub trwają prace |
+| `130` | Przerwanie przez użytkownika (`Ctrl+C` / `SIGTERM`) |
+
 ```bash
 ksef validate faktury/*.xml && echo wszystkie poprawne
 ksef show faktura.xml > faktura.html && xdg-open faktura.html
