@@ -39,11 +39,11 @@ public static class ListCommand
         subjectOption.AcceptOnlyFromAmong([.. Subjects.Keys]);
         Option<string> fromOption = new("--from")
         {
-            Description = "Od: RRRR-MM-DD (początek dnia, czas lokalny) albo data i czas ISO 8601; domyślnie 1. dzień bieżącego miesiąca",
+            Description = "Od: RRRR-MM-DD (początek dnia) albo data i czas ISO 8601 (bez strefy = czas polski); domyślnie 1. dzień bieżącego miesiąca",
         };
         Option<string> toOption = new("--to")
         {
-            Description = "Do: RRRR-MM-DD (włącznie) albo data i czas ISO 8601; domyślnie teraz",
+            Description = "Do: RRRR-MM-DD (włącznie) albo data i czas ISO 8601 (bez strefy = czas polski); domyślnie teraz",
         };
         Option<string> dateTypeOption = new("--date-type")
         {
@@ -62,11 +62,13 @@ public static class ListCommand
         command.Options.Add(jsonOption);
         command.SetAction(async (parseResult, cancellationToken) =>
         {
-            DateTimeOffset now = DateTimeOffset.Now;
+            DateTimeOffset now = KsefTime.Now();
             DateTimeOffset from, to;
             try
             {
-                from = parseResult.GetValue(fromOption) is { } f ? ParseDate(f, endOfDay: false) : ParseDate($"{now:yyyy-MM}-01", endOfDay: false);
+                from = parseResult.GetValue(fromOption) is { } f
+                    ? ParseDate(f, endOfDay: false)
+                    : ParseDate($"{now.ToString("yyyy-MM", CultureInfo.InvariantCulture)}-01", endOfDay: false);
                 to = parseResult.GetValue(toOption) is { } t ? ParseDate(t, endOfDay: true) : now;
             }
             catch (FormatException ex)
@@ -90,22 +92,36 @@ public static class ListCommand
         return command;
     }
 
-    private static readonly string[] IsoFormats =
+    private static readonly string[] IsoWithoutOffsetFormats =
     [
         "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF",
+    ];
+
+    private static readonly string[] IsoWithOffsetFormats =
+    [
         "yyyy-MM-dd'T'HH:mmK", "yyyy-MM-dd'T'HH:mm:ssK", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK",
     ];
 
-    /// <summary>Sama data to dzień w czasie lokalnym: początek dla „od”, koniec dla „do” (zakres włącznie).</summary>
-    public static DateTimeOffset ParseDate(string value, bool endOfDay)
+    /// <summary>
+    /// Sama data (RRRR-MM-DD) to cały dzień w czasie polskim (domyślnie <see cref="KsefTime.Poland"/>):
+    /// początek dla „od”, koniec (23:59:59.9999999) dla „do”. ISO 8601 bez przesunięcia też w tej strefie;
+    /// z jawnym przesunięciem albo <c>Z</c> — bez zmian.
+    /// </summary>
+    public static DateTimeOffset ParseDate(string value, bool endOfDay, TimeZoneInfo? zone = null)
     {
         if (DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day))
         {
-            DateTime local = endOfDay ? day.ToDateTime(TimeOnly.MaxValue) : day.ToDateTime(TimeOnly.MinValue);
-            return new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local));
+            DateTime wallTime = endOfDay ? day.ToDateTime(TimeOnly.MaxValue) : day.ToDateTime(TimeOnly.MinValue);
+            return KsefTime.ToDateTimeOffset(wallTime, zone);
         }
         // Tylko ISO 8601 — luźne parsowanie kultury niezmiennej wzięłoby 01/10/2026 za 10 stycznia.
-        if (DateTimeOffset.TryParseExact(value, IsoFormats, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out DateTimeOffset moment))
+        // Najpierw warianty bez przesunięcia: znacznik K w IsoWithOffsetFormats dopasowałby też brak strefy
+        // i użył strefy lokalnej maszyny zamiast polskiej.
+        if (DateTime.TryParseExact(value, IsoWithoutOffsetFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime localTime))
+        {
+            return KsefTime.ToDateTimeOffset(localTime, zone);
+        }
+        if (DateTimeOffset.TryParseExact(value, IsoWithOffsetFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTimeOffset moment))
         {
             return moment;
         }

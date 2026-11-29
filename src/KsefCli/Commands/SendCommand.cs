@@ -100,9 +100,9 @@ public static class SendCommand
                 Console.Error.WriteLine($"{name}:{error.Line}:{error.Column}: {error.Source} {severity}: {error.Message}");
                 invalid = true;
             }
-            if (errors.Count == 0 && InvoiceQr.SellerAndIssueDate(xml).IssueDate is { } issued && issued > PolandToday())
+            if (errors.Count == 0 && InvoiceQr.SellerAndIssueDate(xml).IssueDate is { } issued && issued > KsefTime.Today())
             {
-                // KSeF odrzuca fakturę z datą wystawienia późniejszą niż dzień jej przyjęcia.
+                // Dzień przyjęcia faktury liczy KSeF (czas polski); fakturę z datą wystawienia w przyszłości odrzuca.
                 CliIo.Error($"{name}: data wystawienia P_1 {issued:yyyy-MM-dd} jest w przyszłości — KSeF ją odrzuci.");
                 invalid = true;
             }
@@ -351,13 +351,6 @@ public static class SendCommand
                 results.Add(Uncertain(index, name, sessionReference, reference, $"brak statusu faktury {reference}: {message}"));
             }
         }
-    }
-
-    // Dzień przyjęcia faktury liczy KSeF, czyli czas polski — niezależnie od strefy tej maszyny.
-    private static DateTime PolandToday()
-    {
-        TimeZoneInfo zone = TimeZoneInfo.TryFindSystemTimeZoneById("Europe/Warsaw", out TimeZoneInfo? warsaw) ? warsaw : TimeZoneInfo.Local;
-        return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone).Date;
     }
 
     /// <summary>Skrót SHA-256 (Base64) → numer referencyjny faktur, które KSeF zarejestrował w sesji; przy błędzie pusto.</summary>

@@ -14,7 +14,6 @@ potoki, sekrety nigdy w argumentach.
 ## Priorytet wysoki
 
 - [ ] `logout`: usunąć sesję lokalnie także wtedy, gdy KSeF odrzuci unieważnienie (token już unieważniony).
-- [ ] `list`: daty bez godziny w czasie polskim (jak w `send`), nie w strefie maszyny — cron na serwerze w UTC.
 - [ ] `get` i `upo`: błąd sieci przy jednej pozycji nie przerywa całej partii (dziś tylko błędy KSeF są per pozycja).
 - [ ] Ostrzeżenie, gdy `--token-file`/`--pin-file` jest czytelny dla innych; pliki faktur i UPO z prawami 0600.
 
@@ -50,6 +49,8 @@ potoki, sekrety nigdy w argumentach.
 ## Zrobione w 0.1.5
 
 - [x] Kod wyjścia 2 dla błędu użycia (błędy parsowania i walidacji argumentów wiersza poleceń).
+- [x] `list`: daty bez godziny i ISO 8601 bez strefy w czasie polskim (`Europe/Warsaw`, jak w `send`), nie w strefie
+  maszyny — cron na serwerze w UTC.
 
 ## Zrobione w 0.1.4
 
