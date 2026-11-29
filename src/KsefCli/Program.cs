@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.CommandLine.Invocation;
 using KsefCli;
 using KsefCli.Commands;
 
@@ -47,9 +48,12 @@ if (Environment.GetEnvironmentVariable(KsefEnvironment.ApiUrlVariable) is { Leng
 // Po Ctrl+C/SIGTERM `send` potrzebuje chwili, żeby wypisać numery już wysłanych faktur i zamknąć sesje
 // (domyślnie System.CommandLine kończy proces po 2 s).
 InvocationConfiguration invocation = new() { EnableDefaultExceptionHandler = false, ProcessTerminationTimeout = TimeSpan.FromSeconds(15) };
+ParseResult parseResult = root.Parse(args);
 try
 {
-    return await root.Parse(args).InvokeAsync(invocation);
+    int exitCode = await parseResult.InvokeAsync(invocation);
+    // Konwencja CLI: błąd użycia/składni zgłaszany przez System.CommandLine kończy się kodem 2, błąd wykonania — 1.
+    return parseResult.Action is ParseErrorAction ? 2 : exitCode;
 }
 catch (Exception ex) when (CliErrors.Describe(ex) is { } message)
 {
