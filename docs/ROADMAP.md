@@ -41,11 +41,15 @@ potoki, sekrety nigdy w argumentach.
 ## Priorytet niski
 
 - [ ] PKCS#11 na macOS (karta/token przez kryptografię Apple albo OpenSSL z Homebrew).
-- [ ] Kod wyjścia 2 dla błędu użycia (zgodnie z konwencją), uzupełnianie poleceń w powłoce (completion).
+- [ ] Uzupełnianie poleceń w powłoce (completion).
 - [ ] `ksef --version` z wersją biblioteki MF.
 - [ ] Lista i unieważnianie aktywnych sesji uwierzytelnienia; `upo --json`.
 - [ ] Uprawnienia (np. nadanie biuru rachunkowemu), limity API, dane testowe (tylko TEST).
 - [ ] `cert verify` — kontrola certyfikatu i klucza (próbny podpis, w tym KOD II).
+
+## Zrobione w 0.1.5
+
+- [x] Kod wyjścia 2 dla błędu użycia (błędy parsowania i walidacji argumentów wiersza poleceń).
 
 ## Zrobione w 0.1.4
 
