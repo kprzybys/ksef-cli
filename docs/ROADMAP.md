@@ -14,7 +14,6 @@ potoki, sekrety nigdy w argumentach.
 ## Priorytet wysoki
 
 - [ ] `logout`: usunąć sesję lokalnie także wtedy, gdy KSeF odrzuci unieważnienie (token już unieważniony).
-- [ ] `list`: daty bez godziny w czasie polskim (jak w `send`), nie w strefie maszyny — cron na serwerze w UTC.
 - [ ] `get` i `upo`: błąd sieci przy jednej pozycji nie przerywa całej partii (dziś tylko błędy KSeF są per pozycja).
 - [ ] Ostrzeżenie, gdy `--token-file`/`--pin-file` jest czytelny dla innych; pliki faktur i UPO z prawami 0600.
 
@@ -46,6 +45,11 @@ potoki, sekrety nigdy w argumentach.
 - [ ] Lista i unieważnianie aktywnych sesji uwierzytelnienia; `upo --json`.
 - [ ] Uprawnienia (np. nadanie biuru rachunkowemu), limity API, dane testowe (tylko TEST).
 - [ ] `cert verify` — kontrola certyfikatu i klucza (próbny podpis, w tym KOD II).
+
+## Zrobione w 0.1.5
+
+- [x] `list`: daty bez godziny i ISO 8601 bez strefy w czasie polskim (`Europe/Warsaw`, jak w `send`), nie w strefie
+  maszyny — cron na serwerze w UTC.
 
 ## Zrobione w 0.1.4
 

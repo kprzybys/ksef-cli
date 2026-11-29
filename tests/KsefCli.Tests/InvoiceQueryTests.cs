@@ -1,3 +1,4 @@
+using System.Globalization;
 using KSeF.Client.Core.Models.Invoices;
 
 namespace KsefCli.Tests;
@@ -224,34 +225,129 @@ public class InvoiceQueryTests
 
 public class ListFormatTests
 {
-    [Fact]
-    public void ParseDate_DayMeansLocalStartOrEndOfDay()
+    [Theory]
+    // Zima (+01:00)
+    [InlineData("2026-01-15", false, "2026-01-15T00:00:00+01:00")]
+    [InlineData("2026-01-15", true, "2026-01-15T23:59:59.9999999+01:00")]
+    // Lato (+02:00)
+    [InlineData("2026-07-15", false, "2026-07-15T00:00:00+02:00")]
+    [InlineData("2026-07-15", true, "2026-07-15T23:59:59.9999999+02:00")]
+    [InlineData("2026-10-01", false, "2026-10-01T00:00:00+02:00")]
+    [InlineData("2026-10-31", true, "2026-10-31T23:59:59.9999999+01:00")]
+    // Zmiana czasu na letni (2026-03-29: 02:00 → 03:00; doba ma 23 godziny)
+    [InlineData("2026-03-29", false, "2026-03-29T00:00:00+01:00")]
+    [InlineData("2026-03-29", true, "2026-03-29T23:59:59.9999999+02:00")]
+    // Zmiana czasu na zimowy (2026-10-25: 03:00 → 02:00; doba ma 25 godzin)
+    [InlineData("2026-10-25", false, "2026-10-25T00:00:00+02:00")]
+    [InlineData("2026-10-25", true, "2026-10-25T23:59:59.9999999+01:00")]
+    public void ParseDate_DayMeansPolandStartOrEndOfDay(string input, bool endOfDay, string expectedIso)
     {
-        DateTimeOffset from = KsefCli.Commands.ListCommand.ParseDate("2026-10-01", endOfDay: false);
-        DateTimeOffset to = KsefCli.Commands.ListCommand.ParseDate("2026-10-31", endOfDay: true);
+        DateTimeOffset expected = DateTimeOffset.Parse(expectedIso, CultureInfo.InvariantCulture);
 
-        Assert.Equal(new DateTime(2026, 10, 1, 0, 0, 0), from.DateTime);
-        Assert.Equal(TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 10, 1)), from.Offset);
-        Assert.Equal(new DateTime(2026, 10, 31), to.Date);
-        Assert.True(to.TimeOfDay >= new TimeSpan(23, 59, 59));
-        Assert.Equal(TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 10, 31)), to.Offset); // po zmianie czasu
+        DateTimeOffset actual = KsefCli.Commands.ListCommand.ParseDate(input, endOfDay);
+
+        Assert.Equal(expected.DateTime, actual.DateTime);
+        Assert.Equal(expected.Offset, actual.Offset);
+        Assert.Equal(expected.UtcDateTime, actual.UtcDateTime);
+    }
+
+    [Theory]
+    [InlineData("2026-10-01T12:30:00+02:00", "2026-10-01T12:30:00+02:00")]
+    [InlineData("2026-01-15T12:30:00Z", "2026-01-15T12:30:00+00:00")]
+    [InlineData("2026-07-15T12:30-05:00", "2026-07-15T12:30:00-05:00")]
+    [InlineData("2026-03-29T02:30:00Z", "2026-03-29T02:30:00+00:00")]
+    public void ParseDate_AcceptsIsoWithExplicitOffsetUnchanged(string input, string expectedIso)
+    {
+        DateTimeOffset expected = DateTimeOffset.Parse(expectedIso, CultureInfo.InvariantCulture);
+
+        DateTimeOffset actual = KsefCli.Commands.ListCommand.ParseDate(input, endOfDay: true);
+
+        Assert.Equal(expected.DateTime, actual.DateTime);
+        Assert.Equal(expected.Offset, actual.Offset);
+    }
+
+    [Theory]
+    // Zima i lato bez przesunięcia
+    [InlineData("2026-01-15T12:30", "2026-01-15T12:30:00+01:00")]
+    [InlineData("2026-01-15T12:30:45", "2026-01-15T12:30:45+01:00")]
+    [InlineData("2026-10-01T12:30", "2026-10-01T12:30:00+02:00")]
+    [InlineData("2026-10-01T12:30:45.1234567", "2026-10-01T12:30:45.1234567+02:00")]
+    // Przed i po zmianie czasu
+    [InlineData("2026-03-29T01:30", "2026-03-29T01:30:00+01:00")]
+    [InlineData("2026-03-29T03:30", "2026-03-29T03:30:00+02:00")]
+    [InlineData("2026-10-25T01:30", "2026-10-25T01:30:00+02:00")]
+    [InlineData("2026-10-25T03:30", "2026-10-25T03:30:00+01:00")]
+    // Godzina nieistniejąca (wiosna) i podwójna (jesień): bez wyjątku, przesunięcie czasu standardowego (+01:00) wg TimeZoneInfo
+    [InlineData("2026-03-29T02:30", "2026-03-29T02:30:00+01:00")]
+    [InlineData("2026-10-25T02:30", "2026-10-25T02:30:00+01:00")]
+    public void ParseDate_AcceptsIsoWithoutOffsetAsPolandTime(string input, string expectedIso)
+    {
+        DateTimeOffset expected = DateTimeOffset.Parse(expectedIso, CultureInfo.InvariantCulture);
+
+        DateTimeOffset actual = KsefCli.Commands.ListCommand.ParseDate(input, endOfDay: false);
+
+        Assert.Equal(expected.DateTime, actual.DateTime);
+        Assert.Equal(expected.Offset, actual.Offset);
+        Assert.Equal(expected.UtcDateTime, actual.UtcDateTime);
     }
 
     [Fact]
-    public void ParseDate_AcceptsIsoWithOffset()
+    public void ParseDate_UsesExplicitZoneParameterWithoutTouchingLocalTimeZone()
     {
-        DateTimeOffset value = KsefCli.Commands.ListCommand.ParseDate("2026-10-01T12:30:00+02:00", endOfDay: true);
+        TimeZoneInfo utc = TimeZoneInfo.Utc;
+        TimeZoneInfo newYork = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
 
-        Assert.Equal(new DateTimeOffset(2026, 10, 1, 12, 30, 0, TimeSpan.FromHours(2)), value);
+        Assert.Equal(TimeSpan.Zero, KsefCli.Commands.ListCommand.ParseDate("2026-07-15", endOfDay: false, utc).Offset);
+        Assert.Equal(TimeSpan.FromHours(-4), KsefCli.Commands.ListCommand.ParseDate("2026-07-15", endOfDay: false, newYork).Offset);
+        Assert.Equal(TimeSpan.FromHours(-5), KsefCli.Commands.ListCommand.ParseDate("2026-01-15T12:30", endOfDay: false, newYork).Offset);
+        // Jawne przesunięcie ma pierwszeństwo przed strefą domyślną.
+        Assert.Equal(TimeSpan.FromHours(2), KsefCli.Commands.ListCommand.ParseDate("2026-01-15T12:30+02:00", endOfDay: false, newYork).Offset);
     }
 
     [Fact]
-    public void ParseDate_AcceptsIsoWithoutOffsetAsLocal()
+    public void KsefTime_PolandAndWallTimeConversion_IgnoreMachineLocalKind()
     {
-        DateTimeOffset value = KsefCli.Commands.ListCommand.ParseDate("2026-10-01T12:30", endOfDay: false);
+        Assert.Equal("Europe/Warsaw", KsefTime.Poland.Id);
+        DateTimeOffset fromUnspecified = KsefTime.ToDateTimeOffset(new DateTime(2026, 7, 15, 12, 0, 0, DateTimeKind.Unspecified));
+        DateTimeOffset fromLocal = KsefTime.ToDateTimeOffset(new DateTime(2026, 7, 15, 12, 0, 0, DateTimeKind.Local));
 
-        Assert.Equal(new DateTime(2026, 10, 1, 12, 30, 0), value.DateTime);
-        Assert.Equal(TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 10, 1, 12, 30, 0)), value.Offset);
+        Assert.Equal(new DateTimeOffset(2026, 7, 15, 12, 0, 0, TimeSpan.FromHours(2)), fromUnspecified);
+        Assert.Equal(fromUnspecified, fromLocal);
+        Assert.Equal(fromUnspecified.Offset, fromLocal.Offset);
+    }
+
+    [Theory]
+    [InlineData("UTC", "2026-01-15", "2026-01-15", "2026-01-15T00:00:00+01:00", "2026-01-15T23:59:59.9999999+01:00")]
+    [InlineData("America/New_York", "2026-01-15", "2026-01-15", "2026-01-15T00:00:00+01:00", "2026-01-15T23:59:59.9999999+01:00")]
+    [InlineData("UTC", "2026-07-15", "2026-07-15", "2026-07-15T00:00:00+02:00", "2026-07-15T23:59:59.9999999+02:00")]
+    [InlineData("America/New_York", "2026-07-15", "2026-07-15", "2026-07-15T00:00:00+02:00", "2026-07-15T23:59:59.9999999+02:00")]
+    [InlineData("UTC", "2026-03-29", "2026-03-29", "2026-03-29T00:00:00+01:00", "2026-03-29T23:59:59.9999999+02:00")]
+    [InlineData("America/New_York", "2026-03-29", "2026-03-29", "2026-03-29T00:00:00+01:00", "2026-03-29T23:59:59.9999999+02:00")]
+    [InlineData("UTC", "2026-10-25", "2026-10-25", "2026-10-25T00:00:00+02:00", "2026-10-25T23:59:59.9999999+01:00")]
+    [InlineData("America/New_York", "2026-10-25", "2026-10-25", "2026-10-25T00:00:00+02:00", "2026-10-25T23:59:59.9999999+01:00")]
+    [InlineData("UTC", "2026-03-29T02:30", "2026-03-29T04:00Z", "2026-03-29T02:30:00+01:00", "2026-03-29T04:00:00+00:00")]
+    [InlineData("America/New_York", "2026-10-25T02:30", "2026-10-25T04:00Z", "2026-10-25T02:30:00+01:00", "2026-10-25T04:00:00+00:00")]
+    public async Task ListCli_SendsPolandDateRangeRegardlessOfProcessTimeZone(
+        string tz, string fromArg, string toArg, string expectedFromIso, string expectedToIso)
+    {
+        using FakeKsef ksef = new();
+        ksef.On("POST", "invoices/query/metadata", (_, _) => FakeResponse.Json(new { invoices = Array.Empty<object>(), hasMore = false, isTruncated = false }));
+        using TempDir dir = new();
+        FakeKsef.WriteLoginSession(dir.Path, "5908996669");
+
+        CliResult result = await ksef.RunAsync(dir.Path, null, new Dictionary<string, string> { ["TZ"] = tz },
+            "list", "--from", fromArg, "--to", toArg);
+
+        Assert.True(result.ExitCode == 0, result.Stderr);
+        FakeRequest request = Assert.Single(ksef.RequestsTo("POST", "invoices/query/metadata"));
+        DateTimeOffset actualFrom = DateTimeOffset.Parse((string)request.Json!["dateRange"]!["from"]!, CultureInfo.InvariantCulture);
+        DateTimeOffset actualTo = DateTimeOffset.Parse((string)request.Json!["dateRange"]!["to"]!, CultureInfo.InvariantCulture);
+        DateTimeOffset expectedFrom = DateTimeOffset.Parse(expectedFromIso, CultureInfo.InvariantCulture);
+        DateTimeOffset expectedTo = DateTimeOffset.Parse(expectedToIso, CultureInfo.InvariantCulture);
+        Assert.Equal(expectedFrom.DateTime, actualFrom.DateTime);
+        Assert.Equal(expectedFrom.Offset, actualFrom.Offset);
+        Assert.Equal(expectedTo.DateTime, actualTo.DateTime);
+        Assert.Equal(expectedTo.Offset, actualTo.Offset);
     }
 
     [Theory]
