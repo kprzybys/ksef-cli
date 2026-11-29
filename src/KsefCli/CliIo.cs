@@ -52,17 +52,46 @@ public static class CliIo
         return buffer.ToArray();
     }
 
-    /// <summary>Zapisuje gotowy wynik naraz, żeby błąd w trakcie nie zostawił połowy pliku; na Uniksie z prawami 0600.</summary>
+    /// <summary>
+    /// Zapisuje gotowy wynik naraz, żeby błąd w trakcie nie zostawił połowy pliku.
+    /// Dla ścieżki innej niż `-` na systemach uniksowych:
+    /// (a) gdy ścieżka podana przez użytkownika (przed rozwiązaniem dowiązań) zaczyna się od `/dev/` lub `/proc/`,
+    ///     zapisuje bezpośrednio do celu bez pliku tymczasowego i bez zmiany praw (np. `/dev/null`, `/dev/stdout`);
+    /// (b) gdy cel już istnieje i otwarty bez obcinania ma <see cref="Stream.CanSeek"/> == false (FIFO, potok,
+    ///     gniazdo, terminal), zapisuje bezpośrednio do tego strumienia;
+    /// (c) w pozostałych przypadkach zapisuje atomowo przez plik tymczasowy z prawami 0600.
+    /// </summary>
     public static void WriteAllBytes(string path, byte[] content)
     {
-        if (path != StdStream)
+        if (path == StdStream)
         {
-            WriteFileAtomically(path, content);
+            using Stream stdout = Console.OpenStandardOutput();
+            stdout.Write(content);
             return;
         }
-        using Stream stdout = Console.OpenStandardOutput();
-        stdout.Write(content);
+        if (!OperatingSystem.IsWindows())
+        {
+            if (IsSpecialPath(path))
+            {
+                using FileStream direct = new(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+                direct.Write(content);
+                return;
+            }
+            if (File.Exists(path))
+            {
+                using FileStream existing = new(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+                if (!existing.CanSeek)
+                {
+                    existing.Write(content);
+                    return;
+                }
+            }
+        }
+        WriteFileAtomically(path, content);
     }
+
+    private static bool IsSpecialPath(string path) =>
+        path.StartsWith("/dev/", StringComparison.Ordinal) || path.StartsWith("/proc/", StringComparison.Ordinal);
 
     /// <summary>
     /// Identyfikatory z argumentów albo — gdy brak lub `-` — ze stdin, po jednym w wierszu; z wiersza bierzemy
