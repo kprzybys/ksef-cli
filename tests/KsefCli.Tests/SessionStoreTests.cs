@@ -195,6 +195,8 @@ public class SessionStoreTests
 
         public Task<AuthStatus> GetAuthStatusAsync(string authOperationReferenceNumber, string authenticationToken, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
+        public Task<KSeF.Client.Core.Models.Authorization.Rev2.AuthStatusRev2> GetAuthStatusRev2Async(string authOperationReferenceNumber, string authenticationToken, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
         public Task<AuthenticationOperationStatusResponse> GetAccessTokenAsync(string authenticationToken, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 }

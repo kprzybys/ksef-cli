@@ -297,7 +297,7 @@ public class KsefTestEnvironmentTests : IDisposable
             CliResult result = await Ksef(["list", .. args]);
             Assert.True(result.ExitCode == 0, result.Stderr);
             string[] listed = args.Contains("--json")
-                ? [.. JsonDocument.Parse(result.Stdout).RootElement.EnumerateArray().Select(e => e.GetProperty("ksefNumber").GetString()!)]
+                ? [.. JsonElement.Parse(result.Stdout).EnumerateArray().Select(e => e.GetProperty("ksefNumber").GetString()!)]
                 : [.. Rows(result).Select(r => r[0])];
             if (expected.IsSubsetOf(listed) || DateTime.UtcNow > deadline)
             {
