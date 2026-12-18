@@ -50,9 +50,11 @@ internal static class KsefJson
     public static JsonSerializerOptions Configure(JsonSerializerOptions options, IJsonTypeInfoResolver context)
     {
         // Niegeneryczny konwerter enumów generuje kod w trakcie działania; enumy jako tekst dają konteksty.
+        // To samo FutureValueEnumConverterFactory (biblioteka 2.10+, MakeGenericType): obsługuje tylko typy rev2
+        // (ExtensibleEnumValue<>), których ksef nie używa.
         for (int i = options.Converters.Count - 1; i >= 0; i--)
         {
-            if (options.Converters[i] is JsonStringEnumConverter)
+            if (options.Converters[i] is JsonStringEnumConverter or KSeF.Client.Http.FutureValueEnumConverterFactory)
             {
                 options.Converters.RemoveAt(i);
             }
