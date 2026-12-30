@@ -110,6 +110,40 @@ public class SendOrchestrationTests
     }
 
     [Fact]
+    public async Task Send_VatMismatch_WarnsAndSends()
+    {
+        using FakeKsef ksef = OnlineSession();
+        (TempDir dir, string[] files) = Invoices(2);
+        using TempDir _ = dir;
+        File.WriteAllBytes(files[1], TestData.WithVatMismatch(File.ReadAllBytes(files[1])));
+
+        CliResult result = await ksef.RunAsync(dir.Path, ["send", .. files]);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.StartsWith($"{files[1]}:", result.Stderr);
+        Assert.Contains("KSeF ostrzeżenie: P_14_1 = 10.10", result.Stderr);
+        Assert.Equal(2, ksef.RequestsTo("POST", $"sessions/online/{Session}/invoices").Count);
+    }
+
+    [Fact]
+    public async Task Send_VatMismatchAndIssueDateInFuture_SendsNothing()
+    {
+        // Samo ostrzeżenie VAT nie może wyłączyć kontroli daty wystawienia.
+        using FakeKsef ksef = OnlineSession();
+        (TempDir dir, string[] files) = Invoices(1);
+        using TempDir _ = dir;
+        string future = DateTime.UtcNow.AddDays(2).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        string xml = Encoding.UTF8.GetString(TestData.WithVatMismatch(File.ReadAllBytes(files[0])));
+        File.WriteAllText(files[0], xml.Replace("<P_1>2025-09-01</P_1>", $"<P_1>{future}</P_1>", StringComparison.Ordinal));
+
+        CliResult result = await ksef.RunAsync(dir.Path, ["send", .. files]);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("jest w przyszłości", result.Stderr);
+        Assert.Empty(ksef.RequestsTo("POST", "sessions/online"));
+    }
+
+    [Fact]
     public async Task Send_IssueDateInFuture_SendsNothing()
     {
         using FakeKsef ksef = OnlineSession();
