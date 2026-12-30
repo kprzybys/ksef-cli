@@ -52,6 +52,8 @@ potoki, sekrety nigdy w argumentach.
   maszyny — cron na serwerze w UTC.
 - [x] Ostrzeżenie na stderr (`chmod 600`), gdy `--token-file` lub `--pin-file` jest dostępny dla grupy lub innych;
   pliki faktur, UPO i inne pliki zapisywane przez `CliIo` tworzone atomowo z prawami 0600.
+- [x] Biblioteka MF 2.11.1 i budowanie na SDK 11 (aplikacja dalej net10.0); zależności .NET 10.0.16 bez luk DoS
+  CVE-2026-128145 i CVE-2026-136570.
 
 ## Zrobione w 0.1.4
 

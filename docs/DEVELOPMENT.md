@@ -122,7 +122,7 @@ make check   # lint + build + test — przed commitem
 
 ```bash
 git -C external/ksef-client-csharp fetch --tags
-git -C external/ksef-client-csharp checkout <tag>     # np. 2.10.0
+git -C external/ksef-client-csharp checkout <tag>     # np. 2.11.1
 git add external/ksef-client-csharp
 ```
 
@@ -131,4 +131,4 @@ Przed zmianą tagu przejrzyj `RELEASE_NOTES.md` biblioteki, a po zmianie uruchom
 `System.Security.Cryptography.Pkcs/Xml` 10.0.14 (2.9.0 ciągnęła 10.0.10 z lukami DoS); od 2.11.0 biblioteka sama
 wymaga 10.0.15 i przypięcie usunięto (zostawione dawałoby NU1605 — obniżenie wersji). Gdy przy kolejnej wersji
 biblioteki `dotnet list package --vulnerable --include-transitive` znów coś pokaże, przypnij poprawioną wersję tak samo.
-Obecnie przypięte: `Microsoft.Bcl.Cryptography` 10.0.16 (2.11.0 ciągnie 10.0.2/10.0.15 z luką DoS) — usuń, gdy biblioteka podbije zależność.
+Od 2.11.1 nic nie jest przypięte (2.11.0 wymagała jeszcze `Microsoft.Bcl.Cryptography` 10.0.16).
