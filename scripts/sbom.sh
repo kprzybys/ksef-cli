@@ -8,15 +8,15 @@ cd "$(dirname "$0")/.."
 version=$1 rid=$2 out=$3
 mkdir -p "$(dirname "$out")"
 # Bez --recursive: osobna analiza projektu MF dałaby jego własne (starsze) wersje pakietów zamiast tych,
-# które rozwiązuje KsefCli (np. System.Security.Cryptography.* dla net10.0, a nie dla netstandard2.0).
-dotnet tool run dotnet-CycloneDX -- src/KsefCli/KsefCli.csproj -tfm net10.0 -rt "$rid" -c Release \
+# które rozwiązuje KsefCli (np. System.Security.Cryptography.* dla net11.0, a nie dla netstandard2.0).
+dotnet tool run dotnet-CycloneDX -- src/KsefCli/KsefCli.csproj -tfm net11.0 -rt "$rid" -c Release \
     --exclude-dev --include-project-references --set-name ksef --set-version "$version" \
     --output-format Json -o "$(dirname "$out")" -fn "$(basename "$out")" >&2
 
 mf=$(git -C external/ksef-client-csharp describe --tags --exact-match 2>/dev/null \
     || git -C external/ksef-client-csharp rev-parse --short HEAD)
 # Wersja runtime'u z pakietu, z którego linkuje Native AOT, a nie z SDK (BundledNETCoreAppPackageVersion):
-# SDK 11 buduje net10.0 z runtime'em 10.0.x.
+# mogą się różnić (SDK 11 budował net10.0 z runtime'em 10.0.x).
 runtime=$(dotnet msbuild src/KsefCli -p:KsefAot=true -p:RuntimeIdentifier="$rid" -t:ProcessFrameworkReferences \
     -getItem:PackageDownload | python3 -c '
 import json, sys
@@ -24,7 +24,7 @@ name = "Microsoft.NETCore.App.Runtime.NativeAOT." + sys.argv[1]
 found = {i["Version"].strip("[]") for i in json.load(sys.stdin)["Items"]["PackageDownload"] if i["Identity"] == name}
 sys.exit(f"sbom: {name}: oczekiwano jednej wersji, jest {sorted(found)}") if len(found) != 1 else print(found.pop())
 ' "$rid")
-# Gdy obok leży archiwum, wersja musi zgadzać się z zapisaną w samej binarce („10.0.16+<commit>”).
+# Gdy obok leży archiwum, wersja musi zgadzać się z zapisaną w samej binarce („11.0.1+<commit>”).
 archive=${out%.cdx.json}
 if [ "$archive" != "$out" ] && [ -f "$archive" ]; then
     python3 - "$archive" "$runtime" <<'PY'

@@ -27,7 +27,7 @@ public static class InvoiceQuery
         InvoiceQueryFilters filters, PageFetcher fetchPage, CancellationToken cancellationToken, int maxResultsPerQuery = MaxResultsPerQuery)
     {
         List<InvoiceSummary> invoices = [];
-        HashSet<string> seen = [];
+        HashSet<string> seen = new(StringComparer.Ordinal);
         DateTimeOffset? hwm = null;
         DateTimeOffset end = filters.DateRange.To ?? DateTimeOffset.Now;
 

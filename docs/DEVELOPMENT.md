@@ -7,7 +7,7 @@ Budowanie ze źródeł, Native AOT, model FA(3), testy i bramka jakości. Instal
 
 - .NET SDK 11 (`sudo apt install dotnet-sdk-11.0`; Debian: repo packages.microsoft.com, inaczej
   `scripts/install-deps.sh --build`). Starsze SDK nie zbudują biblioteki: od 2.11.0 jej projekty deklarują
-  także net11.0. Sama aplikacja dalej celuje w net10.0 (LTS).
+  także net11.0. Aplikacja też celuje w net11.0 (wsparcie do 14.11.2028, tak jak .NET 10 LTS).
 - Native AOT (`make aot`): `clang` i `zlib1g-dev`.
 - `ksef show`: libxslt (`libxslt1.1`; w minimalnych obrazach, kontenerach i obrazach chmurowych bywa nieobecny).
 
@@ -16,7 +16,7 @@ Budowanie ze źródeł, Native AOT, model FA(3), testy i bramka jakości. Instal
 ```bash
 git clone --recurse-submodules=external/ksef-client-csharp https://github.com/kprzybys/ksef-cli.git   # albo: git submodule update --init external/ksef-client-csharp
 dotnet build src/KsefCli -c Release
-src/KsefCli/bin/Release/net10.0/ksef --help
+src/KsefCli/bin/Release/net11.0/ksef --help
 ```
 
 ## Native AOT
