@@ -1,7 +1,7 @@
 # Budowanie i testy ksef. Native AOT wymaga clang i zlib (Linux: pakiety clang, zlib1g-dev; macOS: Xcode
 # Command Line Tools); `ksef show` w czasie działania potrzebuje libxslt (Linux: libxslt1.1; macOS: w systemie).
-# System i architektura tej maszyny (Native AOT: linux/osx, x64/arm64); inne — make aot RID=...
-RID ?= $(if $(filter Darwin,$(shell uname -s)),osx,linux)-$(if $(filter aarch64 arm64,$(shell uname -m)),arm64,x64)
+# System i architektura tej maszyny (Native AOT: linux/linux-musl/osx, x64/arm64); inne — make aot RID=...
+RID ?= $(if $(filter Darwin,$(shell uname -s)),osx,$(if $(wildcard /etc/alpine-release),linux-musl,linux))-$(if $(filter aarch64 arm64,$(shell uname -m)),arm64,x64)
 AOT_DIR := dist/aot
 PREFIX ?= $(HOME)/.local
 
@@ -32,13 +32,16 @@ test-aot: aot
 
 # Wydanie dla architektury tej maszyny, budowane w kontenerze AlmaLinux 9 (glibc 2.34 — działa też na starszych
 # dystrybucjach): dist/release/ksef-<wersja>-linux-<arch>.tar.gz. Wymaga podmana albo dockera.
+# KSEF_LIBC=musl: binarka dla Alpine, budowana w kontenerze Alpine (…-linux-musl-<arch>.tar.gz).
 # REMOTE=host (domyślnie $$KSEF_REMOTE, np. export KSEF_REMOTE=serwer-budowania): oba cele na tamtej maszynie
 # przez scripts/remote.sh, wyniki wracają do dist/.
 REMOTE ?= $(KSEF_REMOTE)
+KSEF_LIBC ?= glibc
+export KSEF_LIBC
 
 release:
 ifneq ($(REMOTE),)
-	scripts/remote.sh $(REMOTE) release
+	scripts/remote.sh $(REMOTE) release KSEF_LIBC=$(KSEF_LIBC)
 else
 	scripts/release-build.sh $(KSEF_VERSION)
 endif

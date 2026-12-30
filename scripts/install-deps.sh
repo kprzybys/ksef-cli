@@ -111,6 +111,20 @@ case $family in
         fi
         install=(zypper --non-interactive install)
         ;;
+    *" alpine "*)
+        manager=apk
+        # icu-libs ma tylko dane angielskie; polskie są w icu-data-full.
+        packages=(icu-libs icu-data-full libssl3 libxslt ca-certificates)
+        if [[ $mode == build ]]; then
+            packages+=(clang build-base zlib-dev make git curl libstdc++)
+            dotnet_from_distro=false
+        fi
+        if [[ $pkcs11 == true ]]; then
+            echo "install-deps: --pkcs11 nie jest obsługiwane na Alpine — zob. docs/INSTALL.md" >&2
+            exit 1
+        fi
+        install=(apk add --no-cache)
+        ;;
     *)
         echo "install-deps: nieobsługiwana dystrybucja '${PRETTY_NAME:-$ID}' — zob. docs/INSTALL.md" >&2
         exit 1

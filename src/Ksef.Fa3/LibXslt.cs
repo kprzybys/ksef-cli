@@ -28,7 +28,7 @@ internal static unsafe partial class LibXslt
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
         {
-            throw new XsltException($"brak biblioteki libxslt — zainstaluj pakiet libxslt1.1 (Fedora/RHEL/Arch: libxslt) ({ex.Message})", ex);
+            throw new XsltException($"brak biblioteki libxslt — zainstaluj pakiet libxslt1.1 (Fedora/RHEL/Arch/Alpine: libxslt) ({ex.Message})", ex);
         }
     }
 

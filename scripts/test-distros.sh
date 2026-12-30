@@ -13,9 +13,9 @@ if [[ ${#images[@]} == 0 ]]; then
     images=(ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 debian:12 debian:13 almalinux:9 almalinux:10
         fedora:latest archlinux:latest opensuse/tumbleweed)
 fi
-engine=${CONTAINER_ENGINE:-$(command -v docker || command -v podman || true)}
+engine=${CONTAINER_ENGINE:-$(command -v podman || command -v docker || true)}
 if [[ -z $engine ]]; then
-    echo "test-distros: potrzebny docker albo podman" >&2
+    echo "test-distros: potrzebny podman albo docker" >&2
     exit 1
 fi
 
@@ -35,7 +35,11 @@ check() { local name=$1; shift; if "$@" >/tmp/out 2>&1; then result "$name" ok; 
 
 . /etc/os-release
 result system "$PRETTY_NAME"
-result glibc "$(ldd --version 2>&1 | head -1 | grep -oE '[0-9]+\.[0-9]+$')"
+libc=$(ldd --version 2>&1)
+case $libc in
+    musl*) result glibc "musl $(sed -n 's/^Version //p' <<<"$libc")" ;;
+    *) result glibc "$(head -1 <<<"$libc" | grep -oE '[0-9]+\.[0-9]+$')" ;;
+esac
 if /k/ksef --help >/tmp/out 2>&1; then result od_razu ok; else result od_razu "$(grep -oE "GLIBC_[0-9.]+' not found|ICU" /tmp/out | head -1 || echo BŁĄD)"; fi
 
 case " $ID ${ID_LIKE:-} " in
@@ -43,7 +47,7 @@ case " $ID ${ID_LIKE:-} " in
     *" arch "*) pacman -Sy --noconfirm >/dev/null ;;
 esac
 if bash /k/install-deps.sh --runtime --yes >/tmp/deps 2>&1; then
-    result pakiety "$(bash /k/install-deps.sh --runtime | sed -E 's/.* (install|-S) (-[^ ]+ )*//')"
+    result pakiety "$(bash /k/install-deps.sh --runtime | sed -E 's/.* (install|-S|add) (-[^ ]+ )*//')"
 else
     result pakiety "BŁĄD"; tail -3 /tmp/deps | sed 's/^/    /'
 fi
@@ -54,11 +58,19 @@ check cert sh -c 'cd /tmp && /k/ksef cert new --nip 1111111111 -o /tmp/c.pem'
 check status /k/ksef status -e test
 EOF
 
-echo "| Obraz | System | glibc | Bez pakietów | Pakiety (install-deps --runtime) | validate | show | cert | status |"
+echo "| Obraz | System | libc | Bez pakietów | Pakiety (install-deps --runtime) | validate | show | cert | status |"
 echo "|---|---|---|---|---|---|---|---|---|"
 for image in "${images[@]}"; do
     log="$work/${image//[:\/]/_}.log"
-    "$engine" run --rm -v "$PWD/$work":/k:ro "$image" bash /k/check.sh >"$log" 2>&1 || true
+    # Pełna nazwa rejestru: podman nie zgaduje go dla nazw skróconych.
+    case $image in
+        *.*/*) full=$image ;;
+        */*) full=docker.io/$image ;;
+        *) full=docker.io/library/$image ;;
+    esac
+    # Alpine nie ma basha w minimalnym obrazie.
+    "$engine" run --rm -v "$PWD/$work":/k:ro "$full" \
+        sh -c 'command -v bash >/dev/null || apk add -q --no-cache bash; exec bash /k/check.sh' >"$log" 2>&1 || true
     get() { grep -m1 "^$1=" "$log" | cut -d= -f2- || true; }
     echo "| \`$image\` | $(get system) | $(get glibc) | $(get od_razu) | $(get pakiety) | $(get validate) | $(get show) | $(get cert) | $(get status) |"
 done

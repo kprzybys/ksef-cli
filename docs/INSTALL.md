@@ -14,7 +14,7 @@ macOS (Apple Silicon i Intel — [niżej](#macos)). Nie potrzebuje .NET, ale kor
 | libxslt 1.1 (z libxml2 2.x) | podgląd HTML (`ksef show`) | tylko `show` |
 
 Kerberos (`libgssapi_krb5`) .NET ładuje tylko przy uwierzytelnianiu Negotiate — `ksef` go nie używa.
-Alpine (musl) nie jest obsługiwany.
+Alpine (musl) ma od wersji 0.1.5 osobne archiwum — [niżej](#alpine).
 
 Pakiety dla danej dystrybucji wypisze (a z `--yes` zainstaluje) `scripts/install-deps.sh`:
 
@@ -30,6 +30,7 @@ scripts/install-deps.sh --yes      # instaluje (sudo, gdy nie root)
 | Fedora, RHEL, Alma, Rocky | `libicu openssl-libs libxslt ca-certificates` | `clang zlib-devel make git`, `dotnet-sdk-11.0` (gdy jest w repozytorium) |
 | Arch | `icu openssl libxslt ca-certificates` | `clang zlib make git dotnet-sdk` |
 | openSUSE | `libicuNN libopenssl3 libxslt1 ca-certificates` | `clang zlib-devel make git curl` |
+| Alpine | `icu-libs icu-data-full libssl3 libxslt ca-certificates` | `clang build-base zlib-dev make git curl libstdc++` |
 
 .NET SDK 11, którego nie ma w repozytorium dystrybucji (np. Debian, openSUSE, starsze Ubuntu), skrypt instaluje
 oficjalnym `dotnet-install.sh` do `~/.dotnet` — bez sudo; trzeba dopisać `~/.dotnet` do `PATH`.
@@ -58,6 +59,21 @@ pkcs11-provider albo użyj --key-via engine”; przy OpenSSL starszym niż 3.2 d
 Klucz w TPM: dodatkowo `libtpm2-pkcs11-1` (Debian/Ubuntu) albo `tpm2-pkcs11`; do testów bez sprzętu: `softhsm2`
 (Debian/Ubuntu) albo `softhsm`. Instalacja `--pkcs11` sprawdzona w kontenerach x64 wszystkich dystrybucji
 z tabel niżej; samo logowanie — na Ubuntu 24.04 (OpenSSL 3.0). arm64 nietestowane.
+
+## Alpine
+
+Od wersji 0.1.5: `ksef-<wersja>-linux-musl-x64.tar.gz` i `linux-musl-arm64` (Alpine 3.22 lub nowszy). Zwykłe
+archiwum `linux-x64` wymaga glibc i na Alpine nie rusza.
+
+```sh
+apk add icu-libs icu-data-full libssl3 libxslt ca-certificates
+tar -xzf ksef-<wersja>-linux-musl-x64.tar.gz
+install -Dm755 ksef-<wersja>-linux-musl-x64/ksef /usr/local/bin/ksef
+```
+
+`icu-data-full` zawiera polskie ustawienia regionalne (samo `icu-libs` ma tylko angielskie). W kontenerze bez
+sesji użytkownika ustaw `XDG_RUNTIME_DIR` na prywatny katalog — tam trafiają sesje. `scripts/install-deps.sh`
+wymaga basha (`apk add bash`). Klucz na karcie/tokenie (PKCS#11) na Alpine nie był sprawdzany.
 
 ## macOS
 
@@ -137,8 +153,8 @@ make aot && make install          # ~/.local/bin/ksef
 ```
 
 Binarka z `make aot` wymaga glibc nie starszej niż ta, na której ją zbudowano — do innych maszyn
-lepiej nadaje się wydanie: `make release` buduje je w kontenerze AlmaLinux 9 (potrzebny docker albo podman)
-z tym samym SDK co na hoście, a `make test-distros BIN=...` sprawdza binarkę w czystych kontenerach.
+lepiej nadaje się wydanie: `make release` buduje je w kontenerze AlmaLinux 9 (potrzebny podman albo docker)
+z tym samym SDK co na hoście (dla Alpine: `make release KSEF_LIBC=musl`), a `make test-distros BIN=...` sprawdza binarkę w czystych kontenerach.
 Oba cele można puścić na mocniejszej maszynie: `make release REMOTE=host` (albo `export KSEF_REMOTE=host`)
 kopiuje źródła rsync-iem do `host:~/ksef-build`, buduje tam i odbiera wyniki do `dist/`.
 
@@ -150,23 +166,28 @@ biblioteki MF (silna nazwa) — budowanie kończy się błędem w `RSAOpenSsl.Si
 
 <!-- Tabele z scripts/test-distros.sh; po zmianach zależności odświeżyć: make release && make test-distros BIN=... -->
 
-Stan 2026-10-30, wydanie z kontenera AlmaLinux 9 (SDK 10.0.114). „Bez pakietów” — czy binarka rusza
+x64: stan 2026-12-30, archiwa zbudowane w kontenerach AlmaLinux 9 i Alpine 3.22 (SDK 11.0.101); arm64: stan 2026-10-30,
+AlmaLinux 9 (SDK 10.0.114). „Bez pakietów” — czy binarka rusza
 w minimalnym obrazie przed `install-deps.sh` (zwykle brakuje ICU); dalsze kolumny — po instalacji pakietów.
 
 ### x64 (kontenery)
 
-| Obraz | System | glibc | Bez pakietów | Pakiety (install-deps --runtime) | validate | show | cert | status |
+| Obraz | System | libc | Bez pakietów | Pakiety (install-deps --runtime) | validate | show | cert | status |
 |---|---|---|---|---|---|---|---|---|
 | `ubuntu:22.04` | Ubuntu 22.04.5 LTS | 2.35 | ICU | libicu70 libssl3 libxslt1.1 ca-certificates | ok | ok | ok | ok |
 | `ubuntu:24.04` | Ubuntu 24.04.5 LTS | 2.39 | ICU | libicu74 libssl3t64 libxslt1.1 ca-certificates | ok | ok | ok | ok |
 | `ubuntu:26.04` | Ubuntu 26.04.1 LTS | 2.43 | ICU | libicu78 libssl3t64 libxslt1.1 ca-certificates | ok | ok | ok | ok |
 | `debian:12` | Debian GNU/Linux 12 (bookworm) | 2.36 | ICU | libicu72 libssl3 libxslt1.1 ca-certificates | ok | ok | ok | ok |
 | `debian:13` | Debian GNU/Linux 13 (trixie) | 2.41 | ICU | libicu76 libssl3t64 libxslt1.1 ca-certificates | ok | ok | ok | ok |
-| `almalinux:9` | AlmaLinux 9.8 (Olive Jaguar) | 2.34 | ICU | libicu openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
-| `almalinux:10` | AlmaLinux 10.2 (Lavender Lion) | 2.39 | ICU | libicu openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
-| `fedora:latest` | Fedora Linux 44 (Container Image) | 2.43 | ICU | libicu openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
+| `almalinux:9` | AlmaLinux 9.9 (Chartreuse Bobcat) | 2.34 | ICU | libicu openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
+| `almalinux:10` | AlmaLinux 10.3 (Mauve Lion) | 2.39 | ICU | libicu openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
+| `fedora:latest` | Fedora Linux 45 (Container Image) | 2.44 | ICU | libicu openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
 | `archlinux:latest` | Arch Linux | 2.44 | ok | icu openssl libxslt ca-certificates | ok | ok | ok | ok |
-| `opensuse/tumbleweed` | openSUSE Tumbleweed | 2.44 | ICU | libicu78 libopenssl3 libxslt1 ca-certificates | ok | ok | ok | ok |
+| `opensuse/tumbleweed` | openSUSE Tumbleweed | 2.44 | ICU | libicu79 libopenssl3 libxslt1 ca-certificates | ok | ok | ok | ok |
+| `alpine:3.22` | Alpine Linux v3.22 | musl 1.2.5 | ICU | icu-libs icu-data-full libssl3 libxslt ca-certificates | ok | ok | ok | ok |
+| `alpine:3.23` | Alpine Linux v3.23 | musl 1.2.5 | ICU | icu-libs icu-data-full libssl3 libxslt ca-certificates | ok | ok | ok | ok |
+| `alpine:3.24` | Alpine Linux v3.24 | musl 1.2.6 | ICU | icu-libs icu-data-full libssl3 libxslt ca-certificates | ok | ok | ok | ok |
+| `alpine:latest` | Alpine Linux v3.25 | musl 1.2.6 | ICU | icu-libs icu-data-full libssl3 libxslt ca-certificates | ok | ok | ok | ok |
 
 ### arm64 (kontenery na Raspberry Pi 5; Arch nie ma oficjalnego obrazu arm64)
 

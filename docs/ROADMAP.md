@@ -56,6 +56,8 @@ potoki, sekrety nigdy w argumentach.
   pliki faktur, UPO i inne pliki zapisywane przez `CliIo` tworzone atomowo z prawami 0600.
 - [x] Biblioteka MF 2.11.1 i budowanie na SDK 11 (aplikacja dalej net10.0); zależności .NET 10.0.16 bez luk DoS
   CVE-2026-128145 i CVE-2026-136570.
+- [x] Czas polski także bez pakietu tzdata (czyste obrazy Alpine i Ubuntu): dotąd daty liczyły się wtedy w strefie maszyny.
+- [x] Alpine (musl): osobne binarki `linux-musl-x64` i `linux-musl-arm64`, sprawdzane w czystych kontenerach Alpine 3.22+.
 - [x] `status`: kod wyjścia 3 (dotąd 2), gdy KSeF jest niedostępny lub trwają prace — **zmiana niezgodna wstecz**;
   2 oznacza już tylko błąd użycia.
 
