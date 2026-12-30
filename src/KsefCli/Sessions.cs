@@ -20,7 +20,7 @@ public static class SessionStore
 
     private static readonly JsonSerializerOptions JsonOptions = KsefJson.Configure(new(JsonSerializerDefaults.Web) { WriteIndented = true }, SessionJsonContext.Default);
 
-    private static JsonTypeInfo<KsefSession> SessionTypeInfo => (JsonTypeInfo<KsefSession>)JsonOptions.GetTypeInfo(typeof(KsefSession));
+    private static JsonTypeInfo<KsefSession> SessionTypeInfo => JsonOptions.GetTypeInfo<KsefSession>();
 
     public static string Directory
     {

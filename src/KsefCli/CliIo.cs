@@ -154,7 +154,7 @@ public static class CliIo
 
     /// <summary>Typ wyniku musi być w <see cref="CliJsonContext"/>.</summary>
     public static void WriteJson<T>(T value) =>
-        Console.Out.WriteLine(JsonSerializer.Serialize(value, (JsonTypeInfo<T>)JsonOptions.GetTypeInfo(typeof(T))));
+        Console.Out.WriteLine(JsonSerializer.Serialize(value, JsonOptions.GetTypeInfo<T>()));
 
     public static void Error(string message) => Console.Error.WriteLine($"ksef: {message}");
 

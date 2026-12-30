@@ -305,7 +305,7 @@ public static class SendCommand
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                inSession = [];
+                inSession = new(StringComparer.Ordinal);
             }
             foreach ((int index, string name, string sessionReference, byte[] xml, _, string message) in group)
             {
