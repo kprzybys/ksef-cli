@@ -13,6 +13,9 @@ macOS (Apple Silicon i Intel — [niżej](#macos)). Nie potrzebuje .NET, ale kor
 | certyfikaty CA (`ca-certificates`) | weryfikacja TLS serwerów KSeF | komendy sieciowe |
 | libxslt 1.1 (z libxml2 2.x) | podgląd HTML (`ksef show`) | tylko `show` |
 
+Od wersji 0.1.5 na x64 potrzebny jest procesor zgodny z `x86-64-v2` (SSE4.2, POPCNT), czyli mniej więcej z lat 2009–2011
+lub nowszy. W maszynie wirtualnej wybierz model procesora `x86-64-v2` lub nowszy, a nie `kvm64` ani `qemu64`.
+
 Kerberos (`libgssapi_krb5`) .NET ładuje tylko przy uwierzytelnianiu Negotiate — `ksef` go nie używa.
 Alpine (musl) ma od wersji 0.1.5 osobne archiwum — [niżej](#alpine).
 
@@ -93,7 +96,7 @@ Bez tego zostaje podpis innym programem (`--request`/`--signed`).
 
 Od wersji 0.1.4: `ksef-<wersja>-osx-arm64.tar.gz` (Apple Silicon) i `osx-x64` (Intel). Wszystko, czego binarka
 potrzebuje (ICU, kryptografia, libxslt), jest w systemie — bez Homebrew i bez pakietów. Binarka deklaruje
-macOS 12 lub nowszy; testy przechodzą na macOS 15 (CI, oba procesory).
+macOS 14 lub nowszy (do 0.1.4: macOS 12); testy przechodzą na macOS 15 (CI, oba procesory).
 
 Na Macu z procesorem Intel w pierwszym wierszu wpisz `a=osx-x64`. Blok jest bez komentarzy, więc wkleja się
 do zsh bez zmian w ustawieniach (zob. niżej). Jeśli `~/.local/bin` nie ma w `PATH`, dopisz go do `~/.zshrc`:

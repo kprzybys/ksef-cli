@@ -28,7 +28,7 @@ $ ksef show faktura.xml -e prod --ksef-number 1234563218-20261031-0A1B2C3D4E5F-6
   nie własna, nieoficjalna implementacja API.
 - **Jedna binarka, bez .NET.** Native AOT, ok. 15 MB, start w ok. 15 ms. Działa na Ubuntu 22.04+,
   Debianie 12+, RHEL/Alma 9+, Fedorze, Archu, openSUSE Tumbleweed i Alpine 3.22+ — x64 i arm64 (także Raspberry Pi) — oraz na
-  macOS 12+ (Apple Silicon i Intel), bez żadnych pakietów.
+  macOS 14+ (Apple Silicon i Intel), bez żadnych pakietów.
 - **Po uniksowemu.** Wynik na stdout, błędy na stderr, `-` to stdin/stdout, `--json` dla skryptów, stałe kody
   wyjścia, zero pytań interaktywnych — komendy łączą się w potoki i działają w cronie.
 - **Bezpiecznie.** Sekrety (token, PIN, klucz) nigdy w argumentach wywołania; logowanie certyfikatem,
