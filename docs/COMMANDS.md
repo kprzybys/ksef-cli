@@ -2,7 +2,7 @@
 
 | Komenda | Logowanie | Opis |
 |---|---|---|
-| `ksef status [-e test\|demo\|prod] [--json]` | nie | Komunikaty Latarni MF o dostępności KSeF + czy API środowiska odpowiada. Kod wyjścia: 0 dostępny, 2 KSeF niedostępny/prace, 1 błąd połączenia. |
+| `ksef status [-e test\|demo\|prod] [--json]` | nie | Komunikaty Latarni MF o dostępności KSeF + czy API środowiska odpowiada. Kod wyjścia: 0 dostępny, 3 KSeF niedostępny/prace, 1 błąd połączenia. |
 | `ksef validate [pliki\|-]... [-v] [--json]` | nie (offline) | Kontrola przed wysyłką: wymagania KSeF (UTF-8 bez BOM, kodowanie w prologu, brak instrukcji przetwarzania, niezalecane znaki Unicode, limit 1 MB / 3 MB z załącznikiem, sumy kontrolne NIP — KSeF sprawdza je tylko na produkcji) + schemat FA(3). Przy sukcesie milczy; błędy na stderr jako `plik:wiersz:kolumna: ...`. Kod wyjścia: 0 wszystkie poprawne, 1 jest błąd. |
 | `ksef show [plik\|-] [-o plik.html] [--ksef-number NR] [--no-qr]` | nie (offline) | Podgląd faktury w HTML oficjalnym arkuszem MF (`styl.xsl`), domyślnie na stdout, z kodem QR weryfikującym fakturę (KOD I) — wymaganym na fakturze przekazanej poza KSeF (konsument, nabywca zagraniczny, wydruk). Link `https://qr.ksef.mf.gov.pl/invoice/{NIP sprzedawcy}/{data wystawienia}/{SHA-256 pliku}`; pod kodem numer KSeF (`--ksef-number`) albo „OFFLINE”. Host wg `-e`: dla faktur z produkcyjnego KSeF `-e prod` (poza prod na podglądzie widoczna adnotacja). PDF: `chromium --headless --print-to-pdf=faktura.pdf faktura.html` (kod QR jako SVG — ostry w każdej skali). |
 | `ksef cert new --nip <NIP> [--seal] [-o plik.pem]` | nie (offline) | Certyfikat testowy podpisany samym sobą (osoba `TINPL-NIP` albo pieczęć `VATPL-NIP`) jako PEM z kluczem prywatnym. Tylko dla środowiska TEST. Nie pisze klucza na terminal ani nie nadpisuje pliku; plik ma prawa 0600. |
@@ -29,7 +29,8 @@ Nie wystawia faktur, nie księguje i nie trzyma własnej bazy — to zadania inn
 |---|---|
 | `0` | Sukces |
 | `1` | Błąd wykonania (sieć, KSeF, plik, walidacja faktury w `validate`, brak sesji) |
-| `2` | Błąd użycia (nieznana komenda lub opcja, brak wymaganego argumentu, niepoprawna wartość opcji); w `ksef status` kod `2` oznacza też, że KSeF jest niedostępny lub trwają prace |
+| `2` | Błąd użycia (nieznana komenda lub opcja, brak wymaganego argumentu, niepoprawna wartość opcji) |
+| `3` | Tylko `ksef status`: KSeF jest niedostępny lub trwają prace (do 0.1.4 był to kod `2`) |
 | `130` | Przerwanie przez użytkownika (`Ctrl+C` / `SIGTERM`) |
 
 ```bash
