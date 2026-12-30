@@ -98,9 +98,9 @@ public static class SendCommand
             {
                 string severity = error.Severity == System.Xml.Schema.XmlSeverityType.Error ? "błąd" : "ostrzeżenie";
                 Console.Error.WriteLine($"{name}:{error.Line}:{error.Column}: {error.Source} {severity}: {error.Message}");
-                invalid = true;
+                invalid |= error.IsBlocking;
             }
-            if (errors.Count == 0 && InvoiceQr.SellerAndIssueDate(xml).IssueDate is { } issued && issued > KsefTime.Today())
+            if (!errors.Any(e => e.IsBlocking) && InvoiceQr.SellerAndIssueDate(xml).IssueDate is { } issued && issued > KsefTime.Today())
             {
                 // Dzień przyjęcia faktury liczy KSeF (czas polski); fakturę z datą wystawienia w przyszłości odrzuca.
                 CliIo.Error($"{name}: data wystawienia P_1 {issued:yyyy-MM-dd} jest w przyszłości — KSeF ją odrzuci.");

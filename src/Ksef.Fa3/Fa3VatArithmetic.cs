@@ -11,6 +11,8 @@ namespace Ksef.Fa3;
 /// Zakres zachowawczy, by nie dawać fałszywych alarmów: tylko <c>RodzajFaktury</c> = VAT (zaliczkowe, rozliczeniowe
 /// i korygujące mają inną semantykę — pomijane), tylko grupy stawek 23/22, 8/7 i 5 (P_13_1..3 / P_14_1..3);
 /// grupa jest pomijana, gdy brakuje danych do porównania. <c>P_15</c> nie jest sprawdzane.
+/// Niezgodność to ostrzeżenie, nie błąd: przy podatku liczonym od wierszy albo od kwot brutto różnice zaokrągleń rosną
+/// z liczbą wierszy, więc poprawna faktura może wyjść poza tolerancję.
 /// </summary>
 public static class Fa3VatArithmetic
 {
@@ -65,7 +67,7 @@ public static class Fa3VatArithmetic
 
             if (Sum(groupRows, ns + "P_11") is { } rowsNet && Math.Abs(rowsNet - net) > Tolerance)
             {
-                errors.Add(Error(p13, $"P_13_{group} = {Format(net)} nie zgadza się z sumą P_11 wierszy ze stawką {string.Join("/", rates)}% = {Format(rowsNet)}."));
+                errors.Add(Warning(p13, $"P_13_{group} = {Format(net)} nie zgadza się z sumą P_11 wierszy ze stawką {string.Join("/", rates)}% = {Format(rowsNet)}."));
             }
 
             if (p14 is null || Parse(p14) is not { } tax)
@@ -82,7 +84,7 @@ public static class Fa3VatArithmetic
             decimal? rowsTax = Sum(groupRows, ns + "P_11Vat");
             if (Math.Abs(tax - expected) > Tolerance && (rowsTax is null || Math.Abs(tax - rowsTax.Value) > Tolerance))
             {
-                errors.Add(Error(p14, $"P_14_{group} = {Format(tax)}, a podstawa P_13_{group} = {Format(net)} przy stawce {distinct[0]}% daje {Format(expected)}."
+                errors.Add(Warning(p14, $"P_14_{group} = {Format(tax)}, a podstawa P_13_{group} = {Format(net)} przy stawce {distinct[0]}% daje {Format(expected)}."
                     + (rowsTax is { } r ? $" Suma P_11Vat wierszy = {Format(r)}." : "")));
             }
         }
@@ -109,9 +111,9 @@ public static class Fa3VatArithmetic
 
     private static string Format(decimal v) => v.ToString("0.00", CultureInfo.InvariantCulture);
 
-    private static Fa3ValidationError Error(XElement at, string message)
+    private static Fa3ValidationError Warning(XElement at, string message)
     {
         IXmlLineInfo info = at;
-        return new(XmlSeverityType.Error, info.LineNumber, info.LinePosition, message, Source);
+        return new(XmlSeverityType.Warning, info.LineNumber, info.LinePosition, message, Source);
     }
 }
