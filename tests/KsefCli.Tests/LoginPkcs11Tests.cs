@@ -310,6 +310,15 @@ public class LoginKeyOptionTests
         // ksef, rozstrzyga jego proces (binarka AOT i dotnet potrafią na tym samym hoście załadować różne), nie test.
         string[] accepted = via == "engine" ? [expected, "nie ma engine'ów (usunięte od OpenSSL 4)"] : [expected];
         Assert.Contains(accepted, a => result.Stderr.Contains(a, StringComparison.Ordinal));
+        if (File.Exists("/etc/alpine-release"))
+        {
+            // Alpine nie ma pakietu pkcs11-provider: nie radzimy go instalować, tylko engine z modułem albo podpis zewnętrzny.
+            Assert.DoesNotContain("pkcs11-provider", result.Stderr, StringComparison.Ordinal);
+            Assert.DoesNotContain("--key-via provider", result.Stderr, StringComparison.Ordinal);
+            Assert.Contains("PKCS11_MODULE_PATH=", result.Stderr, StringComparison.Ordinal);
+            Assert.Contains("--request/--signed", result.Stderr, StringComparison.Ordinal);
+            return;
+        }
         Assert.Contains(alternative, result.Stderr, StringComparison.Ordinal);
     }
 

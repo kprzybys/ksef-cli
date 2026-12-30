@@ -37,6 +37,10 @@ oficjalnym `dotnet-install.sh` do `~/.dotnet` — bez sudo; trzeba dopisać `~/.
 
 ## Klucz na karcie lub tokenie (PKCS#11)
 
+Działa na Linuksie z glibc; na Alpine wymaga [dodatkowego ustawienia](#alpine), a na macOS go nie ma. Sprawdzone tylko
+na programowym tokenie SoftHSM, nie na fizycznej karcie. Na każdym systemie można zamiast tego podpisać żądanie
+logowania programem od swojej karty (`ksef login --request`, potem `--signed`).
+
 Opcjonalnie, tylko dla logowania kluczem z karty, tokenu albo TPM (`ksef login --key pkcs11:…`, zob. sekcję
 „Logowanie” w [docs/COMMANDS.md](COMMANDS.md#logowanie)). Moduł karty ładuje p11-kit, a OpenSSL systemu — silnik (engine) albo provider PKCS#11;
 zwykle nie trzeba nic konfigurować (opcjonalnie `PKCS11_PROVIDER_MODULE=/ścieżka/modułu.so`).
@@ -58,7 +62,7 @@ pkcs11-provider albo użyj --key-via engine”; przy OpenSSL starszym niż 3.2 d
 
 Klucz w TPM: dodatkowo `libtpm2-pkcs11-1` (Debian/Ubuntu) albo `tpm2-pkcs11`; do testów bez sprzętu: `softhsm2`
 (Debian/Ubuntu) albo `softhsm`. Instalacja `--pkcs11` sprawdzona w kontenerach x64 wszystkich dystrybucji
-z tabel niżej; samo logowanie — na Ubuntu 24.04 (OpenSSL 3.0). arm64 nietestowane.
+z tabel niżej; samo logowanie — na Ubuntu 24.04 (OpenSSL 3.0, silnik) i Alma 9 (OpenSSL 3.5, silnik na x64 i arm64, provider na x64).
 
 ## Alpine
 
@@ -73,7 +77,17 @@ install -Dm755 ksef-<wersja>-linux-musl-x64/ksef /usr/local/bin/ksef
 
 `icu-data-full` zawiera polskie ustawienia regionalne (samo `icu-libs` ma tylko angielskie). W kontenerze bez
 sesji użytkownika ustaw `XDG_RUNTIME_DIR` na prywatny katalog — tam trafiają sesje. `scripts/install-deps.sh`
-wymaga basha (`apk add bash`). Klucz na karcie/tokenie (PKCS#11) na Alpine nie był sprawdzany.
+wymaga basha (`apk add bash`).
+
+Klucz na karcie/tokenie (PKCS#11): Alpine nie ma pakietu `pkcs11-provider`, a silnik z `libp11` nie wie, który moduł
+załadować — trzeba go wskazać (sprawdzone z SoftHSM na Alpine 3.22 x64):
+
+```sh
+apk add libp11
+PKCS11_MODULE_PATH=/ścieżka/modułu.so ksef login --nip … --cert cert.pem --key 'pkcs11:…' --pin-file - --key-via engine
+```
+
+Bez tego zostaje podpis innym programem (`--request`/`--signed`).
 
 ## macOS
 

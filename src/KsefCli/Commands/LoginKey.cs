@@ -24,6 +24,12 @@ public static partial class LoginCommand
     // OpenSSL 4 usunął engine'y (ENGINE API) — zostaje tylko provider.
     private const long FirstVersionWithoutEngines = 0x4000_0000;
 
+    // Alpine nie ma pakietu pkcs11-provider, a libp11 nie wskazuje tam domyślnego modułu (brak p11-kit-proxy.so).
+    private const string AlpineEngineHint = "pakiet libp11, moduł karty w zmiennej PKCS11_MODULE_PATH=/ścieżka/modułu.so";
+    private const string ExternalSignatureHint = "albo podpisz żądanie innym programem (--request/--signed)";
+
+    private static bool IsAlpine => File.Exists("/etc/alpine-release");
+
     private sealed record HardwareKey(string Uri, string? PinFile, string? Via);
 
     /// <summary>Certyfikat z kluczem z urządzenia i PIN — do maskowania komunikatów przy kolejnych operacjach.</summary>
@@ -82,8 +88,9 @@ public static partial class LoginCommand
         // Dostępność providera przed pierwszą próbą, nie po niej — bez dodatkowej inicjalizacji modułu po błędzie PIN-u.
         if (viaProvider && !OpenSslProvider.IsAvailable("pkcs11"))
         {
-            CliIo.Error($"{key.Uri}: OpenSSL nie ma providera pkcs11 (albo nie udało się go uruchomić) — zainstaluj pkcs11-provider "
-                + "albo użyj --key-via engine (Debian/Ubuntu: libengine-pkcs11-openssl).");
+            CliIo.Error($"{key.Uri}: OpenSSL nie ma providera pkcs11 (albo nie udało się go uruchomić) — " + (IsAlpine
+                ? $"Alpine nie ma go w pakietach; użyj --key-via engine ({AlpineEngineHint}) {ExternalSignatureHint}."
+                : "zainstaluj pkcs11-provider albo użyj --key-via engine (Debian/Ubuntu: libengine-pkcs11-openssl)."));
             return false;
         }
 
@@ -118,8 +125,10 @@ public static partial class LoginCommand
         catch (HardwareKeyException ex)
         {
             string hint = !viaProvider && ex.Message.Contains("no such engine", StringComparison.Ordinal)
-                ? "OpenSSL nie ma engine'u pkcs11 — zainstaluj libp11 (Debian/Ubuntu: libengine-pkcs11-openssl, "
-                    + "Fedora/RHEL 9: openssl-pkcs11) albo użyj --key-via provider (pakiet pkcs11-provider)"
+                ? "OpenSSL nie ma engine'u pkcs11 — " + (IsAlpine
+                    ? $"zainstaluj go ({AlpineEngineHint}) {ExternalSignatureHint}"
+                    : "zainstaluj libp11 (Debian/Ubuntu: libengine-pkcs11-openssl, "
+                        + "Fedora/RHEL 9: openssl-pkcs11) albo użyj --key-via provider (pakiet pkcs11-provider)")
                 : $"nie udało się użyć klucza przez OpenSSL {(viaProvider ? "provider" : "engine")} pkcs11 "
                     + "(zły PIN, brak karty albo klucz nie pasuje do certyfikatu?)";
             CliIo.Error($"{key.Uri}: {hint}: {ex.Message}");

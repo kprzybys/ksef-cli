@@ -38,7 +38,8 @@ potoki, sekrety nigdy w argumentach.
 
 ## Priorytet niski
 
-- [ ] PKCS#11 na macOS (karta/token przez kryptografię Apple albo OpenSSL z Homebrew).
+- [ ] PKCS#11 bezpośrednio przez moduł karty, bez engine'u i providera OpenSSL: jeden kod dla Linuksa, Alpine i macOS.
+  Wymaga własnego podpisu XAdES (biblioteka MF bierze klucz z certyfikatu .NET) i próby na fizycznej karcie.
 - [ ] Uzupełnianie poleceń w powłoce (completion).
 - [ ] `ksef --version` z wersją biblioteki MF.
 - [ ] Lista i unieważnianie aktywnych sesji uwierzytelnienia; `upo --json`.
