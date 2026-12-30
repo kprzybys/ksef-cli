@@ -166,8 +166,7 @@ biblioteki MF (silna nazwa) — budowanie kończy się błędem w `RSAOpenSsl.Si
 
 <!-- Tabele z scripts/test-distros.sh; po zmianach zależności odświeżyć: make release && make test-distros BIN=... -->
 
-x64: stan 2026-12-30, archiwa zbudowane w kontenerach AlmaLinux 9 i Alpine 3.22 (SDK 11.0.101); arm64: stan 2026-10-30,
-AlmaLinux 9 (SDK 10.0.114). „Bez pakietów” — czy binarka rusza
+Stan 2026-12-30, archiwa zbudowane w kontenerach AlmaLinux 9 i Alpine 3.22 (SDK 11.0.101). „Bez pakietów” — czy binarka rusza
 w minimalnym obrazie przed `install-deps.sh` (zwykle brakuje ICU); dalsze kolumny — po instalacji pakietów.
 
 ### x64 (kontenery)
@@ -189,19 +188,23 @@ w minimalnym obrazie przed `install-deps.sh` (zwykle brakuje ICU); dalsze kolumn
 | `alpine:3.24` | Alpine Linux v3.24 | musl 1.2.6 | ICU | icu-libs icu-data-full libssl3 libxslt ca-certificates | ok | ok | ok | ok |
 | `alpine:latest` | Alpine Linux v3.25 | musl 1.2.6 | ICU | icu-libs icu-data-full libssl3 libxslt ca-certificates | ok | ok | ok | ok |
 
-### arm64 (kontenery na Raspberry Pi 5; Arch nie ma oficjalnego obrazu arm64)
+### arm64 (kontenery; Arch nie ma oficjalnego obrazu arm64)
 
-| Obraz | System | glibc | Bez pakietów | Pakiety (install-deps --runtime) | validate | show | cert | status |
+| Obraz | System | libc | Bez pakietów | Pakiety (install-deps --runtime) | validate | show | cert | status |
 |---|---|---|---|---|---|---|---|---|
 | `ubuntu:22.04` | Ubuntu 22.04.5 LTS | 2.35 | ICU | libicu70 libssl3 libxslt1.1 ca-certificates | ok | ok | ok | ok |
 | `ubuntu:24.04` | Ubuntu 24.04.5 LTS | 2.39 | ICU | libicu74 libssl3t64 libxslt1.1 ca-certificates | ok | ok | ok | ok |
 | `ubuntu:26.04` | Ubuntu 26.04.1 LTS | 2.43 | ICU | libicu78 libssl3t64 libxslt1.1 ca-certificates | ok | ok | ok | ok |
 | `debian:12` | Debian GNU/Linux 12 (bookworm) | 2.36 | ICU | libicu72 libssl3 libxslt1.1 ca-certificates | ok | ok | ok | ok |
 | `debian:13` | Debian GNU/Linux 13 (trixie) | 2.41 | ICU | libicu76 libssl3t64 libxslt1.1 ca-certificates | ok | ok | ok | ok |
-| `almalinux:9` | AlmaLinux 9.8 (Olive Jaguar) | 2.34 | ICU | libicu openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
-| `almalinux:10` | AlmaLinux 10.2 (Lavender Lion) | 2.39 | ICU | libicu openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
-| `fedora:latest` | Fedora Linux 44 (Container Image) | 2.43 | ICU | libicu openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
-| `opensuse/tumbleweed` | openSUSE Tumbleweed | 2.44 | ICU | libicu78 libopenssl3 libxslt1 ca-certificates | ok | ok | ok | ok |
+| `almalinux:9` | AlmaLinux 9.9 (Chartreuse Bobcat) | 2.34 | ICU | libicu openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
+| `almalinux:10` | AlmaLinux 10.3 (Mauve Lion) | 2.39 | ICU | libicu openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
+| `fedora:latest` | Fedora Linux 45 (Container Image) | 2.44 | ICU | libicu openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
+| `opensuse/tumbleweed` | openSUSE Tumbleweed | 2.44 | ICU | libicu79 libopenssl3 libxslt1 ca-certificates | ok | ok | ok | ok |
+| `alpine:3.22` | Alpine Linux v3.22 | musl 1.2.5 | ICU | icu-libs icu-data-full libssl3 libxslt ca-certificates | ok | ok | ok | ok |
+| `alpine:3.23` | Alpine Linux v3.23 | musl 1.2.5 | ICU | icu-libs icu-data-full libssl3 libxslt ca-certificates | ok | ok | ok | ok |
+| `alpine:3.24` | Alpine Linux v3.24 | musl 1.2.6 | ICU | icu-libs icu-data-full libssl3 libxslt ca-certificates | ok | ok | ok | ok |
+| `alpine:latest` | Alpine Linux v3.25 | musl 1.2.6 | ICU | icu-libs icu-data-full libssl3 libxslt ca-certificates | ok | ok | ok | ok |
 
 ### Maszyny fizyczne i VM (bez instalowania pakietów)
 
