@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Pakiety systemowe dla ksef — rozpoznaje dystrybucję z /etc/os-release.
 #   --runtime  (domyślnie) do uruchomienia binarki: ICU, OpenSSL, libxslt, certyfikaty CA
-#   --build    do budowania ze źródeł (make build/test/aot): powyższe + clang, zlib, make, git, .NET SDK 10
+#   --build    do budowania ze źródeł (make build/test/aot): powyższe + clang, zlib, make, git, .NET SDK 11
 #   --pkcs11   dodatkowo klucz na karcie/tokenie (ksef login --key pkcs11:...): p11-kit, OpenSC,
 #              silnik i/lub provider PKCS#11 dla OpenSSL — tylko te, które są w repozytorium
 #   --yes      instaluje (przez sudo, gdy nie root); bez tego tylko wypisuje polecenie
-# .NET SDK 10 spoza repozytoriów dystrybucji: oficjalny dotnet-install.sh do ~/.dotnet (bez sudo).
+# .NET SDK 11 spoza repozytoriów dystrybucji: oficjalny dotnet-install.sh do ~/.dotnet (bez sudo).
 set -euo pipefail
 
 mode=runtime
@@ -54,8 +54,8 @@ case $family in
         packages=("$(apt_pick 'libicu[0-9]+')" "$(apt_pick 'libssl3(t64)?')" libxslt1.1 ca-certificates)
         if [[ $mode == build ]]; then
             packages+=(clang zlib1g-dev make git curl)
-            if [[ -n $(apt_pick 'dotnet-sdk-10\.0') ]]; then
-                packages+=(dotnet-sdk-10.0)
+            if [[ -n $(apt_pick 'dotnet-sdk-11\.0') ]]; then
+                packages+=(dotnet-sdk-11.0)
             else
                 dotnet_from_distro=false
             fi
@@ -72,7 +72,12 @@ case $family in
         manager=dnf
         packages=(libicu openssl-libs libxslt ca-certificates)
         if [[ $mode == build ]]; then
-            packages+=(clang zlib-devel make git dotnet-sdk-10.0)
+            packages+=(clang zlib-devel make git)
+            if dnf -q info dotnet-sdk-11.0 >/dev/null 2>&1; then
+                packages+=(dotnet-sdk-11.0)
+            else
+                dotnet_from_distro=false
+            fi
         fi
         if [[ $pkcs11 == true ]]; then
             # Silnika openssl-pkcs11 nie ma już w RHEL/Alma 10 — tam tylko provider.
@@ -124,7 +129,7 @@ command="${sudo[*]:+sudo }${install[*]} ${packages[*]}"
 # podmieniony skrypt nie zostanie uruchomiony. Nowsza wersja: commit z github.com/dotnet/install-scripts i jego skrót.
 dotnet_install_url=https://raw.githubusercontent.com/dotnet/install-scripts/e5cf1dd2d1540ed05ac84f8eb8c5cdec2807621e/src/dotnet-install.sh
 dotnet_install_sha256=082f7685e156738a1b2e2ed8381a621870d4ce8e8c59278034556f05c186eb2e
-dotnet_command="curl -fsSLo dotnet-install.sh $dotnet_install_url && echo '$dotnet_install_sha256  dotnet-install.sh' | sha256sum -c - && bash dotnet-install.sh --channel 10.0 && export PATH=\"\$HOME/.dotnet:\$PATH\""
+dotnet_command="curl -fsSLo dotnet-install.sh $dotnet_install_url && echo '$dotnet_install_sha256  dotnet-install.sh' | sha256sum -c - && bash dotnet-install.sh --channel 11.0 && export PATH=\"\$HOME/.dotnet:\$PATH\""
 
 if [[ $apply != true ]]; then
     echo "$command"
@@ -140,6 +145,6 @@ if [[ $dotnet_from_distro != true ]] && ! command -v dotnet >/dev/null; then
     trap 'rm -f "$installer"' EXIT
     curl -fsSL "$dotnet_install_url" -o "$installer"
     echo "$dotnet_install_sha256  $installer" | sha256sum -c --quiet -
-    bash "$installer" --channel 10.0
+    bash "$installer" --channel 11.0
     echo "install-deps: .NET SDK w ~/.dotnet — dopisz do PATH: export PATH=\"\$HOME/.dotnet:\$PATH\"" >&2
 fi

@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 version=$1 rid=$2 out=$3
 mkdir -p "$(dirname "$out")"
 # Bez --recursive: osobna analiza projektu MF dałaby jego własne (starsze) wersje pakietów zamiast tych,
-# które rozwiązuje KsefCli (np. przypięte System.Security.Cryptography.* 10.0.14).
+# które rozwiązuje KsefCli (np. System.Security.Cryptography.* dla net10.0, a nie dla netstandard2.0).
 dotnet tool run dotnet-CycloneDX -- src/KsefCli/KsefCli.csproj -tfm net10.0 -rt "$rid" -c Release \
     --exclude-dev --include-project-references --set-name ksef --set-version "$version" \
     --output-format Json -o "$(dirname "$out")" -fn "$(basename "$out")" >&2

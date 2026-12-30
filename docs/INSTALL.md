@@ -26,12 +26,12 @@ scripts/install-deps.sh --yes      # instaluje (sudo, gdy nie root)
 
 | Rodzina | Do uruchomienia | Dodatkowo do budowania |
 |---|---|---|
-| Debian, Ubuntu, Mint | `libicuNN libssl3 (libssl3t64) libxslt1.1 ca-certificates` | `clang zlib1g-dev make git curl`, `dotnet-sdk-10.0` (gdy jest w repozytorium) |
-| Fedora, RHEL, Alma, Rocky | `libicu openssl-libs libxslt ca-certificates` | `clang zlib-devel make git dotnet-sdk-10.0` |
+| Debian, Ubuntu, Mint | `libicuNN libssl3 (libssl3t64) libxslt1.1 ca-certificates` | `clang zlib1g-dev make git curl`, `dotnet-sdk-11.0` (gdy jest w repozytorium) |
+| Fedora, RHEL, Alma, Rocky | `libicu openssl-libs libxslt ca-certificates` | `clang zlib-devel make git`, `dotnet-sdk-11.0` (gdy jest w repozytorium) |
 | Arch | `icu openssl libxslt ca-certificates` | `clang zlib make git dotnet-sdk` |
 | openSUSE | `libicuNN libopenssl3 libxslt1 ca-certificates` | `clang zlib-devel make git curl` |
 
-.NET SDK 10, którego nie ma w repozytorium dystrybucji (Ubuntu 22.04, Debian, openSUSE), skrypt instaluje
+.NET SDK 11, którego nie ma w repozytorium dystrybucji (np. Debian, openSUSE, starsze Ubuntu), skrypt instaluje
 oficjalnym `dotnet-install.sh` do `~/.dotnet` — bez sudo; trzeba dopisać `~/.dotnet` do `PATH`.
 
 ## Klucz na karcie lub tokenie (PKCS#11)
@@ -86,7 +86,7 @@ mkdir -p ~/.local/bin && install -m755 ksef-$v-$a/ksef ~/.local/bin/ksef
 - **Sesje** trzyma w `$TMPDIR/ksef/` (prywatny katalog użytkownika, prawa 0700) — macOS nie ma `$XDG_RUNTIME_DIR`.
 - **Klucz na karcie/tokenie (PKCS#11)** na razie tylko na Linuksie; na macOS logowanie certyfikatem z pliku,
   tokenem KSeF albo podpisem zewnętrznym (`--request`/`--signed`, np. Profil Zaufany).
-- **Budowanie ze źródeł:** Xcode Command Line Tools (`xcode-select --install`), .NET SDK 10
+- **Budowanie ze źródeł:** Xcode Command Line Tools (`xcode-select --install`), .NET SDK 11
   (`brew install --cask dotnet-sdk`), GNU make z Homebrew (`gmake`; systemowy make 3.81 też wystarcza), potem
   `make build test aot` jak na Linuksie. Lint (`make lint`, `make hooks`) potrzebuje `uv` (`brew install uv`).
 

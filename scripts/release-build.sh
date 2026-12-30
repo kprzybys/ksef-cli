@@ -48,10 +48,10 @@ if [[ -z $engine ]]; then
 fi
 
 # SDK w kontenerze = SDK hosta (w CI: zainstalowane przez setup-dotnet), żeby wydanie budował ten sam
-# kompilator AOT co testy; bez dotnet na hoście — DOTNET_SDK_VERSION albo najnowsze 10.0.
+# kompilator AOT co testy; bez dotnet na hoście — DOTNET_SDK_VERSION albo najnowsze 11.0.
 sdk=${DOTNET_SDK_VERSION:-$(dotnet --version 2>/dev/null || true)}
 if [[ -z $sdk ]]; then
-    metadata=$(curl -sSL https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/10.0/releases.json)
+    metadata=$(curl -sSL https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/11.0/releases.json)
     sdk=$(grep -m1 -oE '"latest-sdk": *"[^"]+"' <<<"$metadata" | sed -E 's/.*"([^"]+)"$/\1/')
 fi
 image=ksef-release-alma9:sdk-$sdk

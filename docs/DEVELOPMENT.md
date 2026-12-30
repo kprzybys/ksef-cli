@@ -5,8 +5,9 @@ Budowanie ze źródeł, Native AOT, model FA(3), testy i bramka jakości. Instal
 
 ## Wymagania
 
-- .NET SDK 10 (`sudo apt install dotnet-sdk-10.0`). SDK 8 nie zbuduje biblioteki: jej projekty
-  deklarują net8.0, net9.0 i net10.0 jednocześnie.
+- .NET SDK 11 (`sudo apt install dotnet-sdk-11.0`; Debian: repo packages.microsoft.com, inaczej
+  `scripts/install-deps.sh --build`). Starsze SDK nie zbudują biblioteki: od 2.11.0 jej projekty deklarują
+  także net11.0. Sama aplikacja dalej celuje w net10.0 (LTS).
 - Native AOT (`make aot`): `clang` i `zlib1g-dev`.
 - `ksef show`: libxslt (`libxslt1.1`; w minimalnych obrazach, kontenerach i obrazach chmurowych bywa nieobecny).
 
@@ -121,12 +122,13 @@ make check   # lint + build + test — przed commitem
 
 ```bash
 git -C external/ksef-client-csharp fetch --tags
-git -C external/ksef-client-csharp checkout <tag>     # np. 2.10.0
+git -C external/ksef-client-csharp checkout <tag>     # np. 2.11.1
 git add external/ksef-client-csharp
 ```
 
 Przed zmianą tagu przejrzyj `RELEASE_NOTES.md` biblioteki, a po zmianie uruchom `make test-aot`
-(wychodzą nowe typy JSON i zmiany wewnętrzne, na których opiera się dostosowanie do AOT). W `src/KsefCli/KsefCli.csproj` są przypięte
-`System.Security.Cryptography.Pkcs/Xml` 10.0.14 (2.9.0 ciągnie 10.0.10 z lukami DoS) — usuń, gdy biblioteka
-podbije zależności. Ostrzeżenia NU1902/NU1903 przy budowaniu dotyczą projektu biblioteki; binarka `ksef`
-dostaje wersje poprawione.
+(wychodzą nowe typy JSON i zmiany wewnętrzne, na których opiera się dostosowanie do AOT). Do 2.9.0 `KsefCli.csproj` przypinał
+`System.Security.Cryptography.Pkcs/Xml` 10.0.14 (2.9.0 ciągnęła 10.0.10 z lukami DoS); od 2.11.0 biblioteka sama
+wymaga 10.0.15 i przypięcie usunięto (zostawione dawałoby NU1605 — obniżenie wersji). Gdy przy kolejnej wersji
+biblioteki `dotnet list package --vulnerable --include-transitive` znów coś pokaże, przypnij poprawioną wersję tak samo.
+Od 2.11.1 nic nie jest przypięte (2.11.0 wymagała jeszcze `Microsoft.Bcl.Cryptography` 10.0.16).

@@ -298,7 +298,12 @@ public static partial class LoginCommand
         DateTime deadline = DateTime.UtcNow + PollTimeout;
         while (true)
         {
+            // GET /auth/{ref} wyłączany 15.06.2027 (biblioteka MF 2.10+: [Obsolete], zamiennik GetAuthStatusRev2Async).
+            // Rev2 jeszcze nie: AuthStatusRev2 ma ExtensibleEnumValue<>, a FutureValueEnumConverterFactory z biblioteki
+            // używa MakeGenericType (IL3050/IL2071) — w Native AOT może się wysypać w czasie działania.
+#pragma warning disable CS0618
             AuthStatus status = await authorization.GetAuthStatusAsync(submission.ReferenceNumber, submission.AuthenticationToken.Token, cancellationToken);
+#pragma warning restore CS0618
             switch (status.Status.Code)
             {
                 case AuthenticationStatusCodeResponse.AuthenticationSuccess:
