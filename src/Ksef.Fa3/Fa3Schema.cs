@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Xml;
 using System.Xml.Schema;
 
@@ -6,6 +7,13 @@ namespace Ksef.Fa3;
 /// <summary>Błąd walidacji z pozycją w pliku. Source: "XSD" (schemat FA(3)) albo "KSeF" (wymagania KSeF ponad schemat).</summary>
 public sealed record Fa3ValidationError(XmlSeverityType Severity, int Line, int Column, string Message, string Source = "XSD")
 {
+    /// <summary>
+    /// Czy zgłoszenie dyskwalifikuje plik (`validate` → kod 1, `send` nic nie wysyła). Nie blokują tylko ostrzeżenia
+    /// własnych reguł (arytmetyka VAT); ostrzeżenie schematu znaczy, że czegoś nie dało się sprawdzić, więc blokuje.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsBlocking => Severity == XmlSeverityType.Error || Source == "XSD";
+
     public override string ToString() =>
         $"{Line}:{Column} {Source} {(Severity == XmlSeverityType.Error ? "błąd" : "ostrzeżenie")}: {Message}";
 }

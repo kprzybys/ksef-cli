@@ -6,7 +6,7 @@ namespace KsefCli.Commands;
 
 /// <summary>
 /// `ksef validate` — kontrola pliku faktury przed wysyłką: wymagania KSeF + schemat FA(3) + arytmetyka VAT, offline.
-/// Przy sukcesie milczy; błędy idą na stderr w formacie `plik:wiersz:kolumna: ...` (jak kompilatory).
+/// Niezgodność arytmetyki VAT to tylko ostrzeżenie: plik zostaje poprawny (kod 0). Przy sukcesie milczy; zgłoszenia idą na stderr w formacie `plik:wiersz:kolumna: ...` (jak kompilatory).
 /// </summary>
 public static class ValidateCommand
 {
@@ -56,7 +56,7 @@ public static class ValidateCommand
             }
 
             IReadOnlyList<Fa3ValidationError> errors = Fa3Validator.Validate(xml);
-            results.Add(new FileResult(CliIo.DisplayName(file), errors.Count == 0, errors));
+            results.Add(new FileResult(CliIo.DisplayName(file), !errors.Any(e => e.IsBlocking), errors));
         }
 
         if (json)
