@@ -1,7 +1,8 @@
 # Wydanie: tag v* → binarki Native AOT linux-x64 i linux-arm64, zbudowane w kontenerze AlmaLinux 9
 # (scripts/release-build.sh, glibc 2.34), sprawdzone w czystych kontenerach dystrybucji (scripts/test-distros.sh),
+# to samo dla Alpine (linux-musl-x64 i linux-musl-arm64, budowane w kontenerze Alpine),
 # oraz osx-arm64 i osx-x64 zbudowane na runnerach macOS i sprawdzone tamże — wszystkie dołączone do SZKICU wydania na GitHubie z atestacją pochodzenia — publikuje człowiek po przejrzeniu.
-# Ręczne uruchomienie (workflow_dispatch) tylko buduje i testuje, bez wydania.
+# Ręczne uruchomienie (workflow_dispatch) tylko buduje i testuje, bez wydania; archiwa są w artefaktach przebiegu.
 name: Release
 
 on:
@@ -45,6 +46,14 @@ jobs:
             os: linux
             arch: arm64
             images: ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 debian:12 debian:13 almalinux:9 almalinux:10 fedora:latest opensuse/tumbleweed
+          - runner: ubuntu-24.04
+            os: linux-musl
+            arch: x64
+            images: alpine:3.22 alpine:3.23 alpine:3.24 alpine:latest
+          - runner: ubuntu-24.04-arm
+            os: linux-musl
+            arch: arm64
+            images: alpine:3.22 alpine:3.23 alpine:3.24 alpine:latest
           - runner: macos-15
             os: osx
             arch: arm64
@@ -67,7 +76,9 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73  # v6.1.0
         with:
           global-json-file: global.json
-      - name: "Budowanie (Linux — kontener AlmaLinux 9, macOS — na runnerze)"
+      - name: "Budowanie (Linux — kontener AlmaLinux 9 albo Alpine, macOS — na runnerze)"
+        env:
+          KSEF_LIBC: ${{ matrix.os == 'linux-musl' && 'musl' || 'glibc' }}
         run: |
           if [[ $GITHUB_REF_TYPE == tag ]]; then
             scripts/release-build.sh "${GITHUB_REF_NAME#v}"
@@ -75,7 +86,7 @@ jobs:
             scripts/release-build.sh
           fi
       - name: Test w czystych kontenerach
-        if: matrix.os == 'linux'
+        if: matrix.os != 'osx'
         run: |
           tar -C dist/release -xzf dist/release/ksef-*-${{ matrix.os }}-${{ matrix.arch }}.tar.gz
           # shellcheck disable=SC2086 # lista obrazów rozdzielona spacjami
@@ -100,6 +111,13 @@ jobs:
           archive=$(ls dist/release/ksef-*-${{ matrix.os }}-${{ matrix.arch }}.tar.gz)
           scripts/sbom.sh "${version#v}" ${{ matrix.os }}-${{ matrix.arch }} "$archive.cdx.json"
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
+      - name: Archiwum do pobrania (bez wydania)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: ksef-${{ matrix.os }}-${{ matrix.arch }}
+          path: dist/release/*.tar.gz*
+          retention-days: 14
       # Atestacja pochodzenia (SLSA build provenance, Sigstore): każdy może sprawdzić, że archiwum zbudował
       # ten workflow z tego repo — `gh attestation verify` albo niezależnie `cosign` (docs/INSTALL.md).
       # Plik podpisu (.sigstore.json) idzie do wydania obok archiwum, żeby sprawdzenie nie wymagało GitHuba.

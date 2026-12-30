@@ -304,6 +304,24 @@ public class ListFormatTests
         Assert.Equal(TimeSpan.FromHours(2), KsefCli.Commands.ListCommand.ParseDate("2026-01-15T12:30+02:00", endOfDay: false, newYork).Offset);
     }
 
+    // Strefa używana bez pakietu tzdata musi dawać to samo co baza stref: co godzinę, w obie strony, 2020–2040.
+    [Fact]
+    public void KsefTime_BuiltInZone_MatchesTimeZoneDatabase()
+    {
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById("Europe/Warsaw", out TimeZoneInfo? database))
+        {
+            Assert.Skip("Brak bazy stref (tzdata) do porównania.");
+        }
+
+        TimeZoneInfo builtIn = KsefTime.BuiltIn();
+        for (DateTime hour = new(2020, 1, 1); hour.Year <= 2040; hour = hour.AddHours(1))
+        {
+            DateTime utc = DateTime.SpecifyKind(hour, DateTimeKind.Utc);
+            Assert.Equal(TimeZoneInfo.ConvertTimeFromUtc(utc, database), TimeZoneInfo.ConvertTimeFromUtc(utc, builtIn));
+            Assert.Equal(KsefTime.ToDateTimeOffset(hour, database).Offset, KsefTime.ToDateTimeOffset(hour, builtIn).Offset);
+        }
+    }
+
     [Fact]
     public void KsefTime_PolandAndWallTimeConversion_IgnoreMachineLocalKind()
     {
