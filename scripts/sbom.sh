@@ -15,7 +15,27 @@ dotnet tool run dotnet-CycloneDX -- src/KsefCli/KsefCli.csproj -tfm net10.0 -rt 
 
 mf=$(git -C external/ksef-client-csharp describe --tags --exact-match 2>/dev/null \
     || git -C external/ksef-client-csharp rev-parse --short HEAD)
-runtime=$(dotnet msbuild src/KsefCli -getProperty:BundledNETCoreAppPackageVersion)
+# Wersja runtime'u z pakietu, z którego linkuje Native AOT, a nie z SDK (BundledNETCoreAppPackageVersion):
+# SDK 11 buduje net10.0 z runtime'em 10.0.x.
+runtime=$(dotnet msbuild src/KsefCli -p:KsefAot=true -p:RuntimeIdentifier="$rid" -t:ProcessFrameworkReferences \
+    -getItem:PackageDownload | python3 -c '
+import json, sys
+name = "Microsoft.NETCore.App.Runtime.NativeAOT." + sys.argv[1]
+found = {i["Version"].strip("[]") for i in json.load(sys.stdin)["Items"]["PackageDownload"] if i["Identity"] == name}
+sys.exit(f"sbom: {name}: oczekiwano jednej wersji, jest {sorted(found)}") if len(found) != 1 else print(found.pop())
+' "$rid")
+# Gdy obok leży archiwum, wersja musi zgadzać się z zapisaną w samej binarce („10.0.16+<commit>”).
+archive=${out%.cdx.json}
+if [ "$archive" != "$out" ] && [ -f "$archive" ]; then
+    python3 - "$archive" "$runtime" <<'PY'
+import sys, tarfile
+archive, runtime = sys.argv[1:]
+with tarfile.open(archive) as tar:
+    binary = next(tar.extractfile(m).read() for m in tar if m.isfile() and m.name.endswith("/ksef"))
+if f"{runtime}+".encode() not in binary:
+    sys.exit(f"sbom: w binarce z {archive} nie ma .NET {runtime}")
+PY
+fi
 
 python3 - "$out" "$version" "$rid" "$mf" "$runtime" <<'PY'
 import json, sys
