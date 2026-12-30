@@ -84,7 +84,7 @@ Wysyłkę najpierw przećwicz na `-e demo` (próba generalna MF, prawdziwe logow
 
 Domyślne środowisko to `test` (piaskownica MF, fikcyjne dane); prawdziwa firma tylko jawnie: `ksef -e prod …`
 albo `export KSEF_ENV=prod` — zob. [środowiska](docs/COMMANDS.md#środowiska). Samo `ksef` pokazuje pierwsze kroki.
-Pakiety systemowe (ICU, OpenSSL, libxslt) dla każdej dystrybucji: `scripts/install-deps.sh` i
+Pakiety systemowe (OpenSSL, libxslt; do wersji 0.1.5 także ICU) dla każdej dystrybucji: `scripts/install-deps.sh` i
 [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Komendy

@@ -8,13 +8,15 @@ macOS (Apple Silicon i Intel — [niżej](#macos)). Nie potrzebuje .NET, ale kor
 | Biblioteka | Po co | Kiedy |
 |---|---|---|
 | glibc ≥ 2.34 | podstawa (binarka z wydania budowana na AlmaLinux 9) | zawsze |
-| ICU (`libicuuc`, `libicui18n`) | ustawienia regionalne, porównywanie tekstu po polsku | zawsze — bez ICU binarka kończy się na starcie: „Couldn't find a valid ICU package” |
 | OpenSSL 3 (`libssl.so.3`; 1.1 też działa) | HTTPS, szyfrowanie, podpis XAdES | każda komenda sieciowa i `cert new` |
 | certyfikaty CA (`ca-certificates`) | weryfikacja TLS serwerów KSeF | komendy sieciowe |
 | libxslt 1.1 (z libxml2 2.x) | podgląd HTML (`ksef show`) | tylko `show` |
 
 Od wersji 0.1.5 na x64 potrzebny jest procesor zgodny z `x86-64-v2` (SSE4.2, POPCNT), czyli mniej więcej z lat 2009–2011
 lub nowszy. W maszynie wirtualnej wybierz model procesora `x86-64-v2` lub nowszy, a nie `kvm64` ani `qemu64`.
+
+Wydania do 0.1.5 włącznie wymagają też ICU (`libicu…`, na Alpine `icu-libs icu-data-full`) i bez niego kończą się
+na starcie („Couldn't find a valid ICU package”); nowsze go nie używają, wymaga go tylko SDK .NET do budowania.
 
 Kerberos (`libgssapi_krb5`) .NET ładuje tylko przy uwierzytelnianiu Negotiate — `ksef` go nie używa.
 Alpine (musl) ma od wersji 0.1.5 osobne archiwum — [niżej](#alpine).
@@ -29,11 +31,11 @@ scripts/install-deps.sh --yes      # instaluje (sudo, gdy nie root)
 
 | Rodzina | Do uruchomienia | Dodatkowo do budowania |
 |---|---|---|
-| Debian, Ubuntu, Mint | `libicuNN libssl3 (libssl3t64) libxslt1.1 ca-certificates` | `clang zlib1g-dev make git curl`, `dotnet-sdk-11.0` (gdy jest w repozytorium) |
-| Fedora, RHEL, Alma, Rocky | `libicu openssl-libs libxslt ca-certificates` | `clang zlib-devel make git`, `dotnet-sdk-11.0` (gdy jest w repozytorium) |
-| Arch | `icu openssl libxslt ca-certificates` | `clang zlib make git dotnet-sdk` |
-| openSUSE | `libicuNN libopenssl3 libxslt1 ca-certificates` | `clang zlib-devel make git curl` |
-| Alpine | `icu-libs icu-data-full libssl3 libxslt ca-certificates` | `clang build-base zlib-dev make git curl libstdc++` |
+| Debian, Ubuntu, Mint | `libssl3 (libssl3t64) libxslt1.1 ca-certificates` | `libicuNN clang zlib1g-dev make git curl`, `dotnet-sdk-11.0` (gdy jest w repozytorium) |
+| Fedora, RHEL, Alma, Rocky | `openssl-libs libxslt ca-certificates` | `libicu clang zlib-devel make git`, `dotnet-sdk-11.0` (gdy jest w repozytorium) |
+| Arch | `openssl libxslt ca-certificates` | `icu clang zlib make git dotnet-sdk` |
+| openSUSE | `libopenssl3 libxslt1 ca-certificates` | `libicuNN clang zlib-devel make git curl` |
+| Alpine | `libssl3 libxslt ca-certificates` | `icu-libs clang build-base zlib-dev make git curl libstdc++` |
 
 .NET SDK 11, którego nie ma w repozytorium dystrybucji (np. Debian, openSUSE, starsze Ubuntu), skrypt instaluje
 oficjalnym `dotnet-install.sh` do `~/.dotnet` — bez sudo; trzeba dopisać `~/.dotnet` do `PATH`.
@@ -73,13 +75,12 @@ Od wersji 0.1.5: `ksef-<wersja>-linux-musl-x64.tar.gz` i `linux-musl-arm64` (Alp
 archiwum `linux-x64` wymaga glibc i na Alpine nie rusza.
 
 ```sh
-apk add icu-libs icu-data-full libssl3 libxslt ca-certificates
+apk add libssl3 libxslt ca-certificates
 tar -xzf ksef-<wersja>-linux-musl-x64.tar.gz
 install -Dm755 ksef-<wersja>-linux-musl-x64/ksef /usr/local/bin/ksef
 ```
 
-`icu-data-full` zawiera polskie ustawienia regionalne (samo `icu-libs` ma tylko angielskie). W kontenerze bez
-sesji użytkownika ustaw `XDG_RUNTIME_DIR` na prywatny katalog — tam trafiają sesje. `scripts/install-deps.sh`
+W kontenerze bez sesji użytkownika ustaw `XDG_RUNTIME_DIR` na prywatny katalog — tam trafiają sesje. `scripts/install-deps.sh`
 wymaga basha (`apk add bash`).
 
 Klucz na karcie/tokenie (PKCS#11): Alpine nie ma pakietu `pkcs11-provider`, a silnik z `libp11` nie wie, który moduł
@@ -95,7 +96,7 @@ Bez tego zostaje podpis innym programem (`--request`/`--signed`).
 ## macOS
 
 Od wersji 0.1.4: `ksef-<wersja>-osx-arm64.tar.gz` (Apple Silicon) i `osx-x64` (Intel). Wszystko, czego binarka
-potrzebuje (ICU, kryptografia, libxslt), jest w systemie — bez Homebrew i bez pakietów. Binarka deklaruje
+potrzebuje (kryptografia, libxslt), jest w systemie — bez Homebrew i bez pakietów. Binarka deklaruje
 macOS 14 lub nowszy (do 0.1.4: macOS 12); testy przechodzą na macOS 15 (CI, oba procesory).
 
 Na Macu z procesorem Intel w pierwszym wierszu wpisz `a=osx-x64`. Blok jest bez komentarzy, więc wkleja się

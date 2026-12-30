@@ -9,6 +9,11 @@
     <RootNamespace>KsefCli</RootNamespace>
     <!-- Analizatory trimmingu/AOT przy każdym buildzie. -->
     <IsAotCompatible>true</IsAotCompatible>
+    <!-- Bez ICU: jeden pakiet systemowy mniej i szybszy start. Kultura „pl” (teksty System.CommandLine) jest ustawiana
+         w Program.cs, a bez ICU można ją utworzyć tylko z PredefinedCulturesOnly=false. Uwaga: porównywanie i sortowanie
+         tekstu jest wtedy zawsze porządkowe (ordinal), a formaty dat i liczb — niezależne od kultury. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
   </PropertyGroup>
 
   <!-- Refleksja w naszym kodzie to błąd kompilacji. Nie przy publikacji AOT: tam analiza całego programu

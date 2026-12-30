@@ -20,6 +20,27 @@ public class CliOfflineTests : IDisposable
 
     private static byte[] WithBom(byte[] content) => [.. TestData.Bom, .. content];
 
+    // --- język komunikatów ---
+
+    // Teksty System.CommandLine: `ksef` działa bez ICU, więc bez kultury ustawionej w Program.cs byłyby po angielsku.
+    [Theory]
+    [InlineData("C.UTF-8")]
+    [InlineData("en_US.UTF-8")]
+    [InlineData("pl_PL.UTF-8")]
+    public async Task ParserMessages_ArePolishRegardlessOfSystemLanguage(string locale)
+    {
+        Dictionary<string, string> environment = new() { ["LANG"] = locale, ["LC_ALL"] = locale, ["LANGUAGE"] = "" };
+
+        CliResult help = await Ksef.RunAsync(dir.Path, null, environment, "send", "--help");
+        CliResult unknown = await Ksef.RunAsync(dir.Path, null, environment, "nieznane");
+
+        Assert.Equal(0, help.ExitCode);
+        Assert.Contains("Użycie:", help.Stdout, StringComparison.Ordinal);
+        Assert.Contains("Opcje:", help.Stdout, StringComparison.Ordinal);
+        Assert.NotEqual(0, unknown.ExitCode);
+        Assert.Contains("Nierozpoznane polecenie", unknown.Stderr, StringComparison.Ordinal);
+    }
+
     // --- validate ---
 
     [Fact]

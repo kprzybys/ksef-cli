@@ -85,7 +85,7 @@ jobs:
       - run: make aot
       - run: ./dist/aot/ksef --help
 
-  # macOS: testy na JIT i te same testy CLI na binarce AOT (bez E2E) — ICU, libxslt i kryptografia z systemu.
+  # macOS: testy na JIT i te same testy CLI na binarce AOT (bez E2E) — libxslt i kryptografia z systemu.
   macos:
     strategy:
       fail-fast: false
