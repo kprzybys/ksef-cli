@@ -146,6 +146,14 @@ internal static class TestData
         return new UTF8Encoding(false).GetBytes(xml);
     }
 
+    /// <summary>Wzór MF z podatkiem 7 gr ponad wyliczenie ze stawki — poza tolerancją kontroli arytmetyki VAT.</summary>
+    public static byte[] WithVatMismatch(byte[] invoice)
+    {
+        string xml = Encoding.UTF8.GetString(invoice);
+        Assert.Contains("<P_14_1>10.03</P_14_1>", xml, StringComparison.Ordinal);
+        return Encoding.UTF8.GetBytes(xml.Replace("<P_14_1>10.03</P_14_1>", "<P_14_1>10.10</P_14_1>", StringComparison.Ordinal));
+    }
+
     public static readonly byte[] Bom = [0xEF, 0xBB, 0xBF];
 
     /// <summary>Losowy NIP z poprawną sumą kontrolną — na KSeF TEST każdy test dostaje własny kontekst.</summary>

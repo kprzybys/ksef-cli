@@ -108,6 +108,26 @@ public class CliOfflineTests : IDisposable
     }
 
     [Fact]
+    public async Task Validate_VatMismatch_WarnsButSucceeds()
+    {
+        string file = WriteFile("vat.xml", TestData.WithVatMismatch(TestData.ValidInvoice()));
+
+        CliResult text = await Ksef.RunAsync(dir.Path, "validate", file);
+        CliResult json = await Ksef.RunAsync(dir.Path, "validate", "--json", file);
+
+        Assert.Equal(0, text.ExitCode);
+        Assert.StartsWith($"{file}:", text.Stderr);
+        Assert.Contains("KSeF ostrzeżenie: P_14_1 = 10.10", text.Stderr);
+        Assert.Equal(0, json.ExitCode);
+        using JsonDocument parsed = JsonDocument.Parse(json.Stdout);
+        JsonElement result = parsed.RootElement[0];
+        Assert.True(result.GetProperty("valid").GetBoolean());
+        JsonElement warning = Assert.Single(result.GetProperty("errors").EnumerateArray());
+        Assert.Equal("Warning", warning.GetProperty("severity").GetString());
+        Assert.False(warning.TryGetProperty("isBlocking", out _));
+    }
+
+    [Fact]
     public async Task Validate_MissingFile_ReportsAndFails()
     {
         string ok = WriteFile("ok.xml", TestData.ValidInvoice());
