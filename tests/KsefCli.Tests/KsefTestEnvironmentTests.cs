@@ -46,7 +46,7 @@ public class KsefTestEnvironmentTests : IDisposable
     {
         CliResult result = await Ksef("status", "--json");
 
-        Assert.True(result.ExitCode is 0 or 2, result.Stderr);
+        Assert.True(result.ExitCode is 0 or 3, result.Stderr);
         using JsonDocument json = JsonDocument.Parse(result.Stdout);
         JsonElement api = json.RootElement.GetProperty("api");
         Assert.Equal("test", api.GetProperty("environment").GetString());

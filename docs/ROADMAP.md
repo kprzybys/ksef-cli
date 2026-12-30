@@ -54,6 +54,8 @@ potoki, sekrety nigdy w argumentach.
   maszyny — cron na serwerze w UTC.
 - [x] Ostrzeżenie na stderr (`chmod 600`), gdy `--token-file` lub `--pin-file` jest dostępny dla grupy lub innych;
   pliki faktur, UPO i inne pliki zapisywane przez `CliIo` tworzone atomowo z prawami 0600.
+- [x] `status`: kod wyjścia 3 (dotąd 2), gdy KSeF jest niedostępny lub trwają prace — **zmiana niezgodna wstecz**;
+  2 oznacza już tylko błąd użycia.
 
 ## Zrobione w 0.1.4
 

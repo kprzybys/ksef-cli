@@ -26,7 +26,7 @@ public static class StatusCommand
     {
         Option<bool> jsonOption = CliIo.JsonOption();
 
-        Command command = new("status", "Dostępność KSeF (Latarnia MF) i połączenie z API środowiska. Kod wyjścia: 0 dostępny, 2 niedostępny/prace, 1 błąd połączenia");
+        Command command = new("status", "Dostępność KSeF (Latarnia MF) i połączenie z API środowiska. Kod wyjścia: 0 dostępny, 3 niedostępny/prace, 1 błąd połączenia");
         command.Options.Add(jsonOption);
         command.SetAction(async (parseResult, cancellationToken) =>
         {
@@ -60,12 +60,15 @@ public static class StatusCommand
             Print(result);
         }
 
-        if (result.Lighthouse.Error is not null || result.Api.Error is not null)
-        {
-            return 1;
-        }
-        return result.Lighthouse.Status == KsefStatus.Available ? 0 : 2;
+        return ExitCode(result.Lighthouse.Status, result.Lighthouse.Error is not null || result.Api.Error is not null);
     }
+
+    /// <summary>
+    /// 1 błąd połączenia, 0 KSeF dostępny, 3 każdy inny stan Latarni (prace, awaria, stan nieznany).
+    /// Nie 2: to błąd użycia, a skrypt czekający na KSeF musi odróżnić awarię od literówki w poleceniu.
+    /// </summary>
+    public static int ExitCode(string? lighthouseStatus, bool connectionFailed) =>
+        connectionFailed ? 1 : lighthouseStatus == KsefStatus.Available ? 0 : 3;
 
     private static async Task<LighthouseResult> CheckLighthouseAsync(ILighthouseClient lighthouse, CancellationToken cancellationToken)
     {
