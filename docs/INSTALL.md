@@ -103,7 +103,7 @@ do zsh bez zmian w ustawieniach (zob. niżej). Jeśli `~/.local/bin` nie ma w `P
 `export PATH="$HOME/.local/bin:$PATH"`.
 
 ```bash
-v=0.1.4 a=osx-arm64
+v=0.1.5 a=osx-arm64
 curl -L --remote-name-all https://github.com/kprzybys/ksef-cli/releases/download/v$v/ksef-$v-$a.tar.gz{,.sha256}
 shasum -a 256 -c ksef-$v-$a.tar.gz.sha256 && tar -xzf ksef-$v-$a.tar.gz
 mkdir -p ~/.local/bin && install -m755 ksef-$v-$a/ksef ~/.local/bin/ksef
