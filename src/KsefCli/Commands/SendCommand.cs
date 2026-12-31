@@ -305,18 +305,18 @@ public static class SendCommand
     {
         foreach (var group in unknown.GroupBy(u => u.Session, StringComparer.Ordinal))
         {
-            Dictionary<string, string> inSession;
+            Dictionary<string, string>? inSession;
             try
             {
                 inSession = await InvoicesInSessionAsync(ksef, tokens, group.Key, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                inSession = new(StringComparer.Ordinal);
+                inSession = null;
             }
             foreach ((int index, string name, string sessionReference, byte[] xml, _, string message) in group)
             {
-                if (inSession.TryGetValue(Convert.ToBase64String(SHA256.HashData(xml)), out string? reference))
+                if (inSession is not null && inSession.TryGetValue(Convert.ToBase64String(SHA256.HashData(xml)), out string? reference))
                 {
                     CliIo.Error($"{name}: odpowiedź KSeF na wysyłkę nie dotarła, ale faktura jest w sesji {sessionReference} — czekam na jej status.");
                     sent.Add((index, name, sessionReference, reference));
@@ -327,7 +327,7 @@ public static class SendCommand
                     // Nie widać jej w sesji, ale lista sesji bywa opóźniona — to nie jest pewne odrzucenie.
                     used.Add(sessionReference);
                     results.Add(Uncertain(index, name, sessionReference, null,
-                        $"odpowiedź KSeF nie dotarła ({message}) i faktury nie widać w sesji — mogła zostać przyjęta; "
+                        $"odpowiedź KSeF nie dotarła ({message}) i {(inSession is null ? "nie udało się sprawdzić sesji" : "faktury nie widać w sesji")} — mogła zostać przyjęta; "
                         + "przed ponowną wysyłką sprawdź: ksef list --subject seller --date-type invoicing"));
                 }
             }
@@ -371,8 +371,8 @@ public static class SendCommand
         }
     }
 
-    /// <summary>Skrót SHA-256 (Base64) → numer referencyjny faktur, które KSeF zarejestrował w sesji; przy błędzie pusto.</summary>
-    private static async Task<Dictionary<string, string>> InvoicesInSessionAsync(
+    /// <summary>Skrót SHA-256 (Base64) → numer referencyjny faktur, które KSeF zarejestrował w sesji; null, gdy listy nie udało się pobrać.</summary>
+    private static async Task<Dictionary<string, string>?> InvoicesInSessionAsync(
         IKSeFClient ksef, AccessTokenProvider tokens, string sessionReference, CancellationToken cancellationToken)
     {
         Dictionary<string, string> invoices = new(StringComparer.Ordinal);
@@ -399,12 +399,16 @@ public static class SendCommand
                 while (!string.IsNullOrEmpty(continuation));
                 return invoices;
             }
+            catch (KsefRateLimitException)
+            {
+                return null; // Długi limit: ponawianie tylko wydłużyłoby blokadę.
+            }
             catch (Exception ex) when (CliErrors.Describe(ex) is not null)
             {
                 await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
             }
         }
-        return invoices;
+        return null;
     }
 
     private sealed record OnlineSession(string Reference, EncryptionData Encryption);

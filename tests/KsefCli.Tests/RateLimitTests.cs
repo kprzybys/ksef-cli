@@ -85,6 +85,27 @@ public class RateLimitTests
     }
 
     [Fact]
+    public async Task Send_LongRateLimitOnSessionList_AsksOnceAndDoesNotClaimInvoiceIsMissing()
+    {
+        using FakeKsef ksef = new();
+        ksef.On("POST", "sessions/online", (_, _) => FakeResponse.Json(new { referenceNumber = Session, validUntil = DateTimeOffset.UtcNow.AddHours(12) }));
+        ksef.On("POST", $"sessions/online/{Session}/invoices", (_, _) => FakeResponse.Abort);
+        ksef.On("GET", $"sessions/{Session}/invoices", (_, _) => LongLimit());
+        ksef.On("POST", $"sessions/online/{Session}/close", (_, _) => new FakeResponse(204));
+        using TempDir dir = new();
+        string file = dir.File("f1.xml");
+        File.WriteAllBytes(file, TestData.InvoiceToSend(Nip));
+        FakeKsef.WriteLoginSession(dir.Path, Nip);
+
+        CliResult result = await ksef.RunAsync(dir.Path, ["send", file]);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Single(ksef.RequestsTo("GET", $"sessions/{Session}/invoices"));
+        Assert.Contains("nie udało się sprawdzić sesji", result.Stderr);
+        Assert.DoesNotContain("nie widać w sesji", result.Stderr);
+    }
+
+    [Fact]
     public async Task Get_LongRateLimitMidway_StopsButStillListsFilesAlreadyOnDisk()
     {
         using FakeKsef ksef = new();
