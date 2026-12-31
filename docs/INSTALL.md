@@ -104,7 +104,7 @@ do zsh bez zmian w ustawieniach (zob. niżej). Jeśli `~/.local/bin` nie ma w `P
 `export PATH="$HOME/.local/bin:$PATH"`.
 
 ```bash
-v=0.1.5 a=osx-arm64
+v=0.1.6 a=osx-arm64
 curl -L --remote-name-all https://github.com/kprzybys/ksef-cli/releases/download/v$v/ksef-$v-$a.tar.gz{,.sha256}
 shasum -a 256 -c ksef-$v-$a.tar.gz.sha256 && tar -xzf ksef-$v-$a.tar.gz
 mkdir -p ~/.local/bin && install -m755 ksef-$v-$a/ksef ~/.local/bin/ksef
@@ -184,7 +184,7 @@ biblioteki MF (silna nazwa) — budowanie kończy się błędem w `RSAOpenSsl.Si
 
 <!-- Tabele z scripts/test-distros.sh; po zmianach zależności odświeżyć: make release && make test-distros BIN=... -->
 
-Stan 2026-12-31 (wersja po 0.1.5, bez ICU), archiwa zbudowane w kontenerach AlmaLinux 9 i Alpine 3.22 (SDK 11.0.101). „Bez pakietów” — czy binarka rusza
+Stan 2026-12-31 (wersja 0.1.6), archiwa zbudowane w kontenerach AlmaLinux 9 i Alpine 3.22 (SDK 11.0.101). „Bez pakietów” — czy binarka rusza
 w minimalnym obrazie przed `install-deps.sh`; dalsze kolumny — po instalacji pakietów.
 
 ### x64 (kontenery)
@@ -233,7 +233,7 @@ w minimalnym obrazie przed `install-deps.sh`; dalsze kolumny — po instalacji p
 | VPS w kontenerze LXC | Ubuntu 22.04 | 2.35 | wszystko działa |
 | hosting współdzielony, bez sudo | RHEL 9 (el9_7) | 2.34 | wszystko działa |
 | VM w chmurze, kontenery LXC | Ubuntu 26.04 / 24.04 | 2.43 / 2.39 | bez libxslt — działa wszystko poza `show` |
-| VPS z minimalnym obrazem | Debian 13 (obraz cloud) | 2.41 | 0.1.5: brak ICU — binarka nie rusza; nowsze ICU nie potrzebują |
+| VPS z minimalnym obrazem | Debian 13 (obraz cloud) | 2.41 | do 0.1.5: brak ICU — binarka nie rusza; od 0.1.6 ICU nie jest potrzebne |
 | Raspberry Pi 5 | Debian 13, arm64 | 2.41 | wszystko działa; `make test-aot` z E2E: 178/178 |
 
 ### Budowanie ze źródeł (`install-deps.sh --build --yes`, potem `make build test aot`)

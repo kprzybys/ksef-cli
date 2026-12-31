@@ -46,10 +46,14 @@ potoki, sekrety nigdy w argumentach.
 - [ ] Uprawnienia (np. nadanie biuru rachunkowemu), limity API, dane testowe (tylko TEST).
 - [ ] `cert verify` — kontrola certyfikatu i klucza (próbny podpis, w tym KOD II).
 
-## Zrobione po 0.1.5 (jeszcze niewydane)
+## Zrobione w 0.1.6
 
 - [x] Binarka nie potrzebuje ICU: jeden pakiet systemowy mniej na Linuksie i szybszy start. Pomoc i błędy składni są
   po polsku niezależnie od języka systemu.
+- [x] Długi limit żądań KSeF (429) kończy serię w `send`, `get` i `upo` bez dalszych żądań; `send` podaje numery już
+  przyjętych faktur. Krótki limit jest przeczekiwany także przy logowaniu oraz otwarciu i zamknięciu sesji.
+- [x] `send`: „STATUS NIEZNANY” tylko wtedy, gdy żądanie z fakturą wyszło, a KSeF go nie odrzucił; krótsze przerwy
+  między pytaniami o status.
 
 ## Zrobione w 0.1.5
 

@@ -45,7 +45,7 @@ Bloki poleceń są bez komentarzy, więc wklejają się tak samo do basha i do z
 `ksef status` sprawdza, czy KSeF działa (komunikaty Latarni MF).
 
 ```bash
-v=0.1.5 a=linux-x64
+v=0.1.6 a=linux-x64
 curl -L --remote-name-all https://github.com/kprzybys/ksef-cli/releases/download/v$v/ksef-$v-$a.tar.gz{,.sha256}
 sha256sum -c ksef-$v-$a.tar.gz.sha256 && tar -xzf ksef-$v-$a.tar.gz
 install -Dm755 ksef-$v-$a/ksef ~/.local/bin/ksef
@@ -84,7 +84,7 @@ Wysyłkę najpierw przećwicz na `-e demo` (próba generalna MF, prawdziwe logow
 
 Domyślne środowisko to `test` (piaskownica MF, fikcyjne dane); prawdziwa firma tylko jawnie: `ksef -e prod …`
 albo `export KSEF_ENV=prod` — zob. [środowiska](docs/COMMANDS.md#środowiska). Samo `ksef` pokazuje pierwsze kroki.
-Pakiety systemowe (OpenSSL, libxslt; do wersji 0.1.5 także ICU) dla każdej dystrybucji: `scripts/install-deps.sh` i
+Pakiety systemowe (OpenSSL, libxslt) dla każdej dystrybucji: `scripts/install-deps.sh` i
 [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Komendy
