@@ -59,4 +59,11 @@
     <ProjectReference Include="..\..\external\ksef-client-csharp\KSeF.Client\KSeF.Client.csproj" />
   </ItemGroup>
 
+  <!-- Obejście błędu .NET 11 (https://github.com/dotnet/runtime/issues/136007): libSystem.Net.Security.Native.a dla osx-x64
+       ma wskaźnik wyrównany tylko do 2 bajtów, a linker Apple przy „chained fixups” wymaga 4 — publikacja AOT udaje się
+       albo nie zależnie od układu binarki. Starszy zapis wskaźników tego nie wymaga. Usunąć po poprawce w .NET. -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'osx-x64'">
+    <LinkerArg Include="-Wl,-no_fixup_chains" />
+  </ItemGroup>
+
 </Project>
