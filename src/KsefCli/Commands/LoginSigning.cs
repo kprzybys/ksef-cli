@@ -66,7 +66,8 @@ public static partial class LoginCommand
         IAuthorizationClient authorization = scope.ServiceProvider.GetRequiredService<IAuthorizationClient>();
         try
         {
-            SignatureResponse submission = await authorization.SubmitXadesAuthRequestAsync(signedXml, cancellationToken: cancellationToken);
+            SignatureResponse submission = await KsefRetry.OnRateLimitAsync(
+                () => authorization.SubmitXadesAuthRequestAsync(signedXml, cancellationToken: cancellationToken), cancellationToken);
             SessionStore.Save(await CompleteAsync(authorization, env, nip, submission, cancellationToken));
             return 0;
         }

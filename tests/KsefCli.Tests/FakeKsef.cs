@@ -116,6 +116,17 @@ internal sealed class FakeKsef : IDisposable
         return this;
     }
 
+    /// <summary>Nakładka na istniejącą trasę: null przepuszcza żądanie do niej.</summary>
+    public FakeKsef Intercept(string method, string path, Func<FakeResponse?> handler)
+    {
+        (string Method, Regex Path, Func<FakeRequest, Match, FakeResponse> Handler) next;
+        lock (routes)
+        {
+            next = routes.First(r => r.Method == method && r.Path.IsMatch(path));
+        }
+        return On(method, path, (request, match) => handler() ?? next.Handler(request, match));
+    }
+
     /// <summary>Kolejne odpowiedzi przy kolejnych wywołaniach; ostatnia powtarza się.</summary>
     public FakeKsef OnSequence(string method, string pathPattern, params FakeResponse[] responses)
     {
@@ -123,8 +134,11 @@ internal sealed class FakeKsef : IDisposable
         return On(method, pathPattern, (_, _) => responses[Math.Min(Interlocked.Increment(ref calls) - 1, responses.Length - 1)]);
     }
 
-    /// <summary>Sesja logowania zapisana tak, jak zostawia ją `ksef login` — token ważny, bez odświeżania.</summary>
-    public static void WriteLoginSession(string runtimeDir, string nip, string environment = "test")
+    /// <summary>
+    /// Sesja logowania zapisana tak, jak zostawia ją `ksef login` — token ważny, bez odświeżania;
+    /// `accessExpired` — access token już wygasł, więc komenda zacznie od odświeżenia.
+    /// </summary>
+    public static void WriteLoginSession(string runtimeDir, string nip, string environment = "test", bool accessExpired = false)
     {
         string dir = Path.Combine(runtimeDir, "ksef");
         Directory.CreateDirectory(dir);
@@ -134,7 +148,7 @@ internal sealed class FakeKsef : IDisposable
             environment,
             nip,
             referenceNumber = "20261030-AU-0000000000-0000000000-00",
-            accessToken = new { token = AccessToken, validUntil = until },
+            accessToken = new { token = AccessToken, validUntil = accessExpired ? DateTimeOffset.UtcNow.AddHours(-1) : until },
             refreshToken = new { token = "fake-refresh-token", validUntil = until },
         }));
     }

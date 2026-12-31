@@ -170,7 +170,7 @@ public static partial class LoginCommand
             IAuthorizationClient authorization = scope.ServiceProvider.GetRequiredService<IAuthorizationClient>();
             ICryptographyService crypto = scope.ServiceProvider.GetRequiredService<ICryptographyService>();
 
-            AuthenticationChallengeResponse challenge = await authorization.GetAuthChallengeAsync(cancellationToken);
+            AuthenticationChallengeResponse challenge = await KsefRetry.OnRateLimitAsync(() => authorization.GetAuthChallengeAsync(cancellationToken), cancellationToken);
             // Token z czasem wyzwania, zaszyfrowany kluczem MF (RSA-OAEP SHA-256) — KSeF odrzuca powtórzone żądania.
             byte[] encrypted = crypto.EncryptKsefTokenWithRSAUsingPublicKey(
                 Encoding.UTF8.GetBytes($"{token}|{challenge.Timestamp.ToUnixTimeMilliseconds()}"));
@@ -183,7 +183,8 @@ public static partial class LoginCommand
                 request = request.WithPublicKeyId(publicKeyId);
             }
 
-            SignatureResponse submission = await authorization.SubmitKsefTokenAuthRequestAsync(request.Build(), cancellationToken);
+            SignatureResponse submission = await KsefRetry.OnRateLimitAsync(
+                () => authorization.SubmitKsefTokenAuthRequestAsync(request.Build(), cancellationToken), cancellationToken);
             SessionStore.Save(await CompleteAsync(authorization, env, nip, submission, cancellationToken));
             return 0;
         }
@@ -264,14 +265,15 @@ public static partial class LoginCommand
     {
         string signedXml = sign(await NewRequestXmlAsync(authorization, nip, cancellationToken));
 
-        SignatureResponse submission = await authorization.SubmitXadesAuthRequestAsync(signedXml, cancellationToken: cancellationToken);
+        SignatureResponse submission = await KsefRetry.OnRateLimitAsync(
+            () => authorization.SubmitXadesAuthRequestAsync(signedXml, cancellationToken: cancellationToken), cancellationToken);
         return await CompleteAsync(authorization, env, nip, submission, cancellationToken);
     }
 
     /// <summary>Żądanie logowania XAdES z nowym wyzwaniem KSeF — do podpisania certyfikatem albo innym programem.</summary>
     private static async Task<string> NewRequestXmlAsync(IAuthorizationClient authorization, string nip, CancellationToken cancellationToken)
     {
-        AuthenticationChallengeResponse challenge = await authorization.GetAuthChallengeAsync(cancellationToken);
+        AuthenticationChallengeResponse challenge = await KsefRetry.OnRateLimitAsync(() => authorization.GetAuthChallengeAsync(cancellationToken), cancellationToken);
         AuthenticationTokenRequest request = AuthTokenRequestBuilder.Create()
             .WithChallenge(challenge.Challenge)
             .WithContext(AuthenticationTokenContextIdentifierType.Nip, nip)
@@ -286,7 +288,8 @@ public static partial class LoginCommand
     {
         await WaitForCompletionAsync(authorization, submission, cancellationToken);
 
-        AuthenticationOperationStatusResponse tokens = await authorization.GetAccessTokenAsync(submission.AuthenticationToken.Token, cancellationToken);
+        AuthenticationOperationStatusResponse tokens = await KsefRetry.OnRateLimitAsync(
+            () => authorization.GetAccessTokenAsync(submission.AuthenticationToken.Token, cancellationToken), cancellationToken);
         return new KsefSession(env.Name, nip, submission.ReferenceNumber, tokens.AccessToken, tokens.RefreshToken);
     }
 
@@ -302,7 +305,8 @@ public static partial class LoginCommand
             // Rev2 jeszcze nie: AuthStatusRev2 ma ExtensibleEnumValue<>, a FutureValueEnumConverterFactory z biblioteki
             // używa MakeGenericType (IL3050/IL2071) — w Native AOT może się wysypać w czasie działania.
 #pragma warning disable CS0618
-            AuthStatus status = await authorization.GetAuthStatusAsync(submission.ReferenceNumber, submission.AuthenticationToken.Token, cancellationToken);
+            AuthStatus status = await KsefRetry.OnRateLimitAsync(
+                () => authorization.GetAuthStatusAsync(submission.ReferenceNumber, submission.AuthenticationToken.Token, cancellationToken), cancellationToken);
 #pragma warning restore CS0618
             switch (status.Status.Code)
             {

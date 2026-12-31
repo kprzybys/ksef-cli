@@ -191,11 +191,26 @@ public static class SendCommand
             }
             while (true)
             {
+                // Czy faktura mogła dotrzeć do KSeF: tylko od wysłania żądania i dopóki go nie odrzucono (429, bezpiecznik).
+                bool requested = false;
                 try
                 {
                     SendInvoiceResponse response = await KsefRetry.OnRateLimitAsync(async () =>
-                        await ksef.SendOnlineSessionInvoiceAsync(InvoiceRequest(crypto, session.Encryption, xml), session.Reference,
-                            await tokens.GetAsync(cancellationToken), cancellationToken), cancellationToken);
+                    {
+                        SendInvoiceRequest request = InvoiceRequest(crypto, session.Encryption, xml);
+                        string token = await tokens.GetAsync(cancellationToken);
+                        cancellationToken.ThrowIfCancellationRequested();
+                        requested = true;
+                        try
+                        {
+                            return await ksef.SendOnlineSessionInvoiceAsync(request, session.Reference, token, cancellationToken);
+                        }
+                        catch (Exception ex) when (ex is KsefRateLimitException or KsefCircuitBreakerOpenException)
+                        {
+                            requested = false;
+                            throw;
+                        }
+                    }, cancellationToken);
                     sent.Add((index, name, session.Reference, response.ReferenceNumber));
                     used.Add(session.Reference);
                     break;
@@ -209,13 +224,6 @@ public static class SendCommand
                     {
                         session = await OpenSessionAsync(ksef, crypto, tokens, cancellationToken);
                     }
-                    catch (Exception open) when (!cancellationToken.IsCancellationRequested && CliErrors.Describe(open) is { } message)
-                    {
-                        // Bez sesji nie wyślemy nic więcej, ale już przyjęte faktury dalej sprawdzamy i podajemy.
-                        stop = $"nie wysłano — nie udało się otworzyć nowej sesji: {message}";
-                        results.Add(NotSent(index, name, session.Reference, stop));
-                        break;
-                    }
                     catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                     {
                         // KSeF tej faktury nie przyjął (21184), a nowej sesji już nie ma.
@@ -224,14 +232,22 @@ public static class SendCommand
                         results.Add(NotSent(index, name, session.Reference, stop));
                         break;
                     }
+                    catch (Exception open) when (CliErrors.Describe(open) is { } message)
+                    {
+                        // Bez sesji nie wyślemy nic więcej, ale już przyjęte faktury dalej sprawdzamy i podajemy.
+                        stop = $"nie wysłano — nie udało się otworzyć nowej sesji: {message}";
+                        results.Add(NotSent(index, name, session.Reference, stop));
+                        break;
+                    }
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
-                    // Przerwane w trakcie wysyłki tej faktury: mogła dotrzeć do KSeF.
                     interrupted = true;
                     stop = "nie wysłano — przerwano";
-                    results.Add(Uncertain(index, name, session.Reference, null,
-                        "przerwano w trakcie wysyłki — faktura mogła trafić do KSeF; sprawdź przed ponowną wysyłką"));
+                    results.Add(requested
+                        ? Uncertain(index, name, session.Reference, null,
+                            "przerwano w trakcie wysyłki — faktura mogła trafić do KSeF; sprawdź przed ponowną wysyłką")
+                        : NotSent(index, name, session.Reference, stop));
                     break;
                 }
                 catch (KsefRateLimitException ex)
@@ -240,6 +256,13 @@ public static class SendCommand
                     // a po 5 bezpiecznik biblioteki MF odciąłby też pytania o numery już przyjętych faktur.
                     stop = $"nie wysłano — limit żądań KSeF: {ex.Message}";
                     results.Add(Failed(index, name, session.Reference, null, ex, ex.Message));
+                    break;
+                }
+                catch (Exception ex) when (!requested && CliErrors.Describe(ex) is { } message)
+                {
+                    // Bez tokenu dostępu albo przy otwartym bezpieczniku kolejne faktury też by nie wyszły.
+                    stop = $"nie wysłano — {message}";
+                    results.Add(NotSent(index, name, session.Reference, stop));
                     break;
                 }
                 catch (Exception ex) when (IsResponseLost(ex) && CliErrors.Describe(ex) is { } message)
@@ -275,13 +298,16 @@ public static class SendCommand
         }
 
         // Zamknięcie sesji uruchamia generowanie UPO. Sesję bez wysłanych faktur KSeF zamyka sam.
-        // Własny limit czasu: po przerwaniu proces ma tylko chwilę na zakończenie.
-        using CancellationTokenSource closing = new(interrupted ? TimeSpan.FromSeconds(5) : TimeSpan.FromMinutes(1));
+        // Własny limit czasu: po przerwaniu (także w trakcie zamykania) proces ma tylko chwilę na zakończenie,
+        // a wyniki wypisujemy dopiero po zamknięciu sesji.
+        using CancellationTokenSource closing = new(TimeSpan.FromMinutes(2));
+        await using CancellationTokenRegistration hurry = cancellationToken.Register(() => closing.CancelAfter(TimeSpan.FromSeconds(5)));
         foreach (string sessionReference in used)
         {
             try
             {
-                await ksef.CloseOnlineSessionAsync(sessionReference, await tokens.GetAsync(closing.Token), closing.Token);
+                await KsefRetry.OnRateLimitAsync(async () =>
+                    await ksef.CloseOnlineSessionAsync(sessionReference, await tokens.GetAsync(closing.Token), closing.Token), closing.Token);
             }
             catch (Exception ex) when (ex is OperationCanceledException || CliErrors.Describe(ex) is not null)
             {
@@ -303,9 +329,11 @@ public static class SendCommand
         List<(int Index, string Name, string Session, string Reference)> sent, HashSet<string> used,
         List<SendResult> results, CancellationToken cancellationToken)
     {
+        // Ten sam plik mógł być podany dwa razy: numer referencyjny przypada najwyżej jednej fakturze.
+        HashSet<string> taken = new(sent.Select(s => s.Reference), StringComparer.Ordinal);
         foreach (var group in unknown.GroupBy(u => u.Session, StringComparer.Ordinal))
         {
-            Dictionary<string, string>? inSession;
+            ILookup<string, string>? inSession;
             try
             {
                 inSession = await InvoicesInSessionAsync(ksef, tokens, group.Key, cancellationToken);
@@ -316,7 +344,7 @@ public static class SendCommand
             }
             foreach ((int index, string name, string sessionReference, byte[] xml, _, string message) in group)
             {
-                if (inSession is not null && inSession.TryGetValue(Convert.ToBase64String(SHA256.HashData(xml)), out string? reference))
+                if (inSession?[Convert.ToBase64String(SHA256.HashData(xml))].FirstOrDefault(taken.Add) is { } reference)
                 {
                     CliIo.Error($"{name}: odpowiedź KSeF na wysyłkę nie dotarła, ale faktura jest w sesji {sessionReference} — czekam na jej status.");
                     sent.Add((index, name, sessionReference, reference));
@@ -371,11 +399,11 @@ public static class SendCommand
         }
     }
 
-    /// <summary>Skrót SHA-256 (Base64) → numer referencyjny faktur, które KSeF zarejestrował w sesji; null, gdy listy nie udało się pobrać.</summary>
-    private static async Task<Dictionary<string, string>?> InvoicesInSessionAsync(
+    /// <summary>Skrót SHA-256 (Base64) → numery referencyjne faktur, które KSeF zarejestrował w sesji; null, gdy listy nie udało się pobrać.</summary>
+    private static async Task<ILookup<string, string>?> InvoicesInSessionAsync(
         IKSeFClient ksef, AccessTokenProvider tokens, string sessionReference, CancellationToken cancellationToken)
     {
-        Dictionary<string, string> invoices = new(StringComparer.Ordinal);
+        List<(string Hash, string Reference)> invoices = [];
         // Lista sesji bywa chwilę opóźniona względem wysyłki.
         for (int attempt = 0; attempt < 3; attempt++)
         {
@@ -391,13 +419,13 @@ public static class SendCommand
                     {
                         if (invoice.InvoiceHash is { } hash && invoice.ReferenceNumber is { } reference)
                         {
-                            invoices[hash] = reference;
+                            invoices.Add((hash, reference));
                         }
                     }
                     continuation = page.ContinuationToken;
                 }
                 while (!string.IsNullOrEmpty(continuation));
-                return invoices;
+                return invoices.ToLookup(i => i.Hash, i => i.Reference, StringComparer.Ordinal);
             }
             catch (KsefRateLimitException)
             {
@@ -428,7 +456,8 @@ public static class SendCommand
                 initializationVector: encryption.EncryptionInfo.InitializationVector,
                 publicKeyId: encryption.EncryptionInfo.PublicKeyId)
             .Build();
-        OpenOnlineSessionResponse online = await ksef.OpenOnlineSessionAsync(open, await tokens.GetAsync(cancellationToken), cancellationToken: cancellationToken);
+        OpenOnlineSessionResponse online = await KsefRetry.OnRateLimitAsync(async () =>
+            await ksef.OpenOnlineSessionAsync(open, await tokens.GetAsync(cancellationToken), cancellationToken: cancellationToken), cancellationToken);
         return new OnlineSession(online.ReferenceNumber, encryption);
     }
 

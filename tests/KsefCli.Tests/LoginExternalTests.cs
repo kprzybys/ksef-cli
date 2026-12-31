@@ -13,7 +13,7 @@ namespace KsefCli.Tests;
 public class LoginExternalTests
 {
     private const string Nip = "5908996669";
-    private const string Reference = "20261030-AU-1234567890-ABCDEF0123-47";
+    internal const string Reference = "20261030-AU-1234567890-ABCDEF0123-47";
     private const string Challenge = "20261030-CR-0123456789-ABCDEF0123-04";
 
     /// <summary>KSeF przyjmujący logowanie podpisem XAdES (dowolnym — weryfikację podpisu robią testy).</summary>
