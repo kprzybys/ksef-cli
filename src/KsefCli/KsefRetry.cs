@@ -4,8 +4,9 @@ namespace KsefCli;
 
 /// <summary>
 /// Limit żądań KSeF (HTTP 429, np. „8 żądań na sekundę”): biblioteka MF zgłasza go z zalecanym czasem
-/// z nagłówka Retry-After, ale sama nie ponawia. Komendy wysyłające serie żądań (list w oknach, get wielu
-/// faktur, odpytywanie statusów) czekają wskazany czas i ponawiają. Prób mniej niż 5, bo po 5 kolejnych
+/// z nagłówka Retry-After, ale sama nie ponawia. Żądania komend (logowanie, sesja wysyłki, list w oknach, get
+/// wielu faktur, odpytywanie statusów) czekają wskazany czas i ponawiają: 429 znaczy, że KSeF żądania nie przyjął.
+/// Odświeżenie tokenu (AccessTokenProvider) musi być wewnątrz `call`, bo samo nie ponawia. Prób mniej niż 5, bo po 5 kolejnych
 /// błędach bezpiecznik biblioteki (circuit breaker) odcina wszystkie żądania. Limitów długich (np. „20 zapytań
 /// o metadane na godzinę”) nie przeczekujemy — od razu oddajemy komunikat KSeF z czasem do ponowienia.
 /// </summary>

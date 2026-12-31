@@ -24,7 +24,8 @@ public static class KsefServices
         services.AddKsefClient(env);
         services.AddCryptographyClient();
         ServiceProvider provider = services.BuildServiceProvider();
-        await provider.GetRequiredService<ICryptographyService>().WarmupAsync(cancellationToken);
+        ICryptographyService cryptography = provider.GetRequiredService<ICryptographyService>();
+        await KsefRetry.OnRateLimitAsync(() => cryptography.WarmupAsync(cancellationToken), cancellationToken);
         return provider;
     }
 

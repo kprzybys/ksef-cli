@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Pakiety systemowe dla ksef — rozpoznaje dystrybucję z /etc/os-release.
-#   --runtime  (domyślnie) do uruchomienia binarki: ICU, OpenSSL, libxslt, certyfikaty CA
+#   --runtime  (domyślnie) do uruchomienia binarki: OpenSSL, libxslt, certyfikaty CA
 #   --build    do budowania ze źródeł (make build/test/aot): powyższe + clang, zlib, make, git, .NET SDK 11
+#              i ICU, którego wymaga samo SDK (binarka ksef go nie używa)
 #   --pkcs11   dodatkowo klucz na karcie/tokenie (ksef login --key pkcs11:...): p11-kit, OpenSC,
 #              silnik i/lub provider PKCS#11 dla OpenSSL — tylko te, które są w repozytorium
 #   --yes      instaluje (przez sudo, gdy nie root); bez tego tylko wypisuje polecenie
@@ -17,7 +18,7 @@ for arg in "$@"; do
         --build) mode=build ;;
         --pkcs11) pkcs11=true ;;
         --yes) apply=true ;;
-        -h | --help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h | --help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "install-deps: nieznana opcja $arg" >&2; exit 2 ;;
     esac
 done
@@ -51,9 +52,9 @@ case $family in
             echo "install-deps: puste indeksy apt — najpierw ${sudo[*]:+sudo }apt-get update" >&2
             exit 1
         fi
-        packages=("$(apt_pick 'libicu[0-9]+')" "$(apt_pick 'libssl3(t64)?')" libxslt1.1 ca-certificates)
+        packages=("$(apt_pick 'libssl3(t64)?')" libxslt1.1 ca-certificates)
         if [[ $mode == build ]]; then
-            packages+=(clang zlib1g-dev make git curl)
+            packages+=("$(apt_pick 'libicu[0-9]+')" clang zlib1g-dev make git curl)
             if [[ -n $(apt_pick 'dotnet-sdk-11\.0') ]]; then
                 packages+=(dotnet-sdk-11.0)
             else
@@ -70,9 +71,9 @@ case $family in
         ;;
     *" fedora "* | *" rhel "* | *" centos "*)
         manager=dnf
-        packages=(libicu openssl-libs libxslt ca-certificates)
+        packages=(openssl-libs libxslt ca-certificates)
         if [[ $mode == build ]]; then
-            packages+=(clang zlib-devel make git)
+            packages+=(libicu clang zlib-devel make git)
             if dnf -q info dotnet-sdk-11.0 >/dev/null 2>&1; then
                 packages+=(dotnet-sdk-11.0)
             else
@@ -90,9 +91,9 @@ case $family in
         ;;
     *" arch "*)
         manager=pacman
-        packages=(icu openssl libxslt ca-certificates)
+        packages=(openssl libxslt ca-certificates)
         if [[ $mode == build ]]; then
-            packages+=(clang zlib make git dotnet-sdk)
+            packages+=(icu clang zlib make git dotnet-sdk)
         fi
         if [[ $pkcs11 == true ]]; then
             packages+=(p11-kit opensc libp11 pkcs11-provider)
@@ -101,9 +102,9 @@ case $family in
         ;;
     *" suse "* | *" opensuse "*)
         manager=zypper
-        packages=("$(zypper_pick 'libicu[0-9_]+')" "$(zypper_pick 'libopenssl3')" "$(zypper_pick 'libxslt1')" ca-certificates)
+        packages=("$(zypper_pick 'libopenssl3')" "$(zypper_pick 'libxslt1')" ca-certificates)
         if [[ $mode == build ]]; then
-            packages+=(clang zlib-devel make git curl)
+            packages+=("$(zypper_pick 'libicu[0-9_]+')" clang zlib-devel make git curl)
             dotnet_from_distro=false
         fi
         if [[ $pkcs11 == true ]]; then
@@ -113,10 +114,9 @@ case $family in
         ;;
     *" alpine "*)
         manager=apk
-        # icu-libs ma tylko dane angielskie; polskie są w icu-data-full.
-        packages=(icu-libs icu-data-full libssl3 libxslt ca-certificates)
+        packages=(libssl3 libxslt ca-certificates)
         if [[ $mode == build ]]; then
-            packages+=(clang build-base zlib-dev make git curl libstdc++)
+            packages+=(icu-libs clang build-base zlib-dev make git curl libstdc++)
             dotnet_from_distro=false
         fi
         if [[ $pkcs11 == true ]]; then

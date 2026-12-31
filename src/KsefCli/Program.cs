@@ -1,7 +1,14 @@
 using System.CommandLine;
 using System.CommandLine.Invocation;
+using System.Globalization;
 using KsefCli;
 using KsefCli.Commands;
+
+// Teksty System.CommandLine (pomoc, błędy składni) zawsze po polsku, jak reszta komunikatów: bez ICU .NET nie bierze
+// języka z LANG.
+CultureInfo polish = CultureInfo.GetCultureInfo("pl");
+CultureInfo.CurrentUICulture = polish;
+CultureInfo.DefaultThreadCurrentUICulture = polish;
 
 Option<string> envOption = new("--env", "-e")
 {

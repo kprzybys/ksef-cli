@@ -9,6 +9,11 @@
     <RootNamespace>KsefCli</RootNamespace>
     <!-- Analizatory trimmingu/AOT przy każdym buildzie. -->
     <IsAotCompatible>true</IsAotCompatible>
+    <!-- Bez ICU: jeden pakiet systemowy mniej i szybszy start. Kultura „pl” (teksty System.CommandLine) jest ustawiana
+         w Program.cs, a bez ICU można ją utworzyć tylko z PredefinedCulturesOnly=false. Uwaga: porównywanie i sortowanie
+         tekstu jest wtedy zawsze porządkowe (ordinal), a formaty dat i liczb — niezależne od kultury. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
   </PropertyGroup>
 
   <!-- Refleksja w naszym kodzie to błąd kompilacji. Nie przy publikacji AOT: tam analiza całego programu
@@ -52,6 +57,13 @@
   <ItemGroup>
     <!-- Oficjalna biblioteka MF budowana ze źródeł (submoduł przypięty do tagu wydania). -->
     <ProjectReference Include="..\..\external\ksef-client-csharp\KSeF.Client\KSeF.Client.csproj" />
+  </ItemGroup>
+
+  <!-- Obejście błędu .NET 11 (https://github.com/dotnet/runtime/issues/136007): libSystem.Net.Security.Native.a dla osx-x64
+       ma wskaźnik wyrównany tylko do 2 bajtów, a linker Apple przy „chained fixups” wymaga 4 — publikacja AOT udaje się
+       albo nie zależnie od układu binarki. Starszy zapis wskaźników tego nie wymaga. Usunąć po poprawce w .NET. -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'osx-x64'">
+    <LinkerArg Include="-Wl,-no_fixup_chains" />
   </ItemGroup>
 
 </Project>

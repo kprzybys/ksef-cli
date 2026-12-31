@@ -8,13 +8,15 @@ macOS (Apple Silicon i Intel — [niżej](#macos)). Nie potrzebuje .NET, ale kor
 | Biblioteka | Po co | Kiedy |
 |---|---|---|
 | glibc ≥ 2.34 | podstawa (binarka z wydania budowana na AlmaLinux 9) | zawsze |
-| ICU (`libicuuc`, `libicui18n`) | ustawienia regionalne, porównywanie tekstu po polsku | zawsze — bez ICU binarka kończy się na starcie: „Couldn't find a valid ICU package” |
 | OpenSSL 3 (`libssl.so.3`; 1.1 też działa) | HTTPS, szyfrowanie, podpis XAdES | każda komenda sieciowa i `cert new` |
 | certyfikaty CA (`ca-certificates`) | weryfikacja TLS serwerów KSeF | komendy sieciowe |
 | libxslt 1.1 (z libxml2 2.x) | podgląd HTML (`ksef show`) | tylko `show` |
 
 Od wersji 0.1.5 na x64 potrzebny jest procesor zgodny z `x86-64-v2` (SSE4.2, POPCNT), czyli mniej więcej z lat 2009–2011
 lub nowszy. W maszynie wirtualnej wybierz model procesora `x86-64-v2` lub nowszy, a nie `kvm64` ani `qemu64`.
+
+Wydania do 0.1.5 włącznie wymagają też ICU (`libicu…`, na Alpine `icu-libs icu-data-full`) i bez niego kończą się
+na starcie („Couldn't find a valid ICU package”); nowsze go nie używają, wymaga go tylko SDK .NET do budowania.
 
 Kerberos (`libgssapi_krb5`) .NET ładuje tylko przy uwierzytelnianiu Negotiate — `ksef` go nie używa.
 Alpine (musl) ma od wersji 0.1.5 osobne archiwum — [niżej](#alpine).
@@ -29,11 +31,11 @@ scripts/install-deps.sh --yes      # instaluje (sudo, gdy nie root)
 
 | Rodzina | Do uruchomienia | Dodatkowo do budowania |
 |---|---|---|
-| Debian, Ubuntu, Mint | `libicuNN libssl3 (libssl3t64) libxslt1.1 ca-certificates` | `clang zlib1g-dev make git curl`, `dotnet-sdk-11.0` (gdy jest w repozytorium) |
-| Fedora, RHEL, Alma, Rocky | `libicu openssl-libs libxslt ca-certificates` | `clang zlib-devel make git`, `dotnet-sdk-11.0` (gdy jest w repozytorium) |
-| Arch | `icu openssl libxslt ca-certificates` | `clang zlib make git dotnet-sdk` |
-| openSUSE | `libicuNN libopenssl3 libxslt1 ca-certificates` | `clang zlib-devel make git curl` |
-| Alpine | `icu-libs icu-data-full libssl3 libxslt ca-certificates` | `clang build-base zlib-dev make git curl libstdc++` |
+| Debian, Ubuntu, Mint | `libssl3 (libssl3t64) libxslt1.1 ca-certificates` | `libicuNN clang zlib1g-dev make git curl`, `dotnet-sdk-11.0` (gdy jest w repozytorium) |
+| Fedora, RHEL, Alma, Rocky | `openssl-libs libxslt ca-certificates` | `libicu clang zlib-devel make git`, `dotnet-sdk-11.0` (gdy jest w repozytorium) |
+| Arch | `openssl libxslt ca-certificates` | `icu clang zlib make git dotnet-sdk` |
+| openSUSE | `libopenssl3 libxslt1 ca-certificates` | `libicuNN clang zlib-devel make git curl` |
+| Alpine | `libssl3 libxslt ca-certificates` | `icu-libs clang build-base zlib-dev make git curl libstdc++` |
 
 .NET SDK 11, którego nie ma w repozytorium dystrybucji (np. Debian, openSUSE, starsze Ubuntu), skrypt instaluje
 oficjalnym `dotnet-install.sh` do `~/.dotnet` — bez sudo; trzeba dopisać `~/.dotnet` do `PATH`.
@@ -73,13 +75,12 @@ Od wersji 0.1.5: `ksef-<wersja>-linux-musl-x64.tar.gz` i `linux-musl-arm64` (Alp
 archiwum `linux-x64` wymaga glibc i na Alpine nie rusza.
 
 ```sh
-apk add icu-libs icu-data-full libssl3 libxslt ca-certificates
+apk add libssl3 libxslt ca-certificates
 tar -xzf ksef-<wersja>-linux-musl-x64.tar.gz
 install -Dm755 ksef-<wersja>-linux-musl-x64/ksef /usr/local/bin/ksef
 ```
 
-`icu-data-full` zawiera polskie ustawienia regionalne (samo `icu-libs` ma tylko angielskie). W kontenerze bez
-sesji użytkownika ustaw `XDG_RUNTIME_DIR` na prywatny katalog — tam trafiają sesje. `scripts/install-deps.sh`
+W kontenerze bez sesji użytkownika ustaw `XDG_RUNTIME_DIR` na prywatny katalog — tam trafiają sesje. `scripts/install-deps.sh`
 wymaga basha (`apk add bash`).
 
 Klucz na karcie/tokenie (PKCS#11): Alpine nie ma pakietu `pkcs11-provider`, a silnik z `libp11` nie wie, który moduł
@@ -95,7 +96,7 @@ Bez tego zostaje podpis innym programem (`--request`/`--signed`).
 ## macOS
 
 Od wersji 0.1.4: `ksef-<wersja>-osx-arm64.tar.gz` (Apple Silicon) i `osx-x64` (Intel). Wszystko, czego binarka
-potrzebuje (ICU, kryptografia, libxslt), jest w systemie — bez Homebrew i bez pakietów. Binarka deklaruje
+potrzebuje (kryptografia, libxslt), jest w systemie — bez Homebrew i bez pakietów. Binarka deklaruje
 macOS 14 lub nowszy (do 0.1.4: macOS 12); testy przechodzą na macOS 15 (CI, oba procesory).
 
 Na Macu z procesorem Intel w pierwszym wierszu wpisz `a=osx-x64`. Blok jest bez komentarzy, więc wkleja się
@@ -183,45 +184,45 @@ biblioteki MF (silna nazwa) — budowanie kończy się błędem w `RSAOpenSsl.Si
 
 <!-- Tabele z scripts/test-distros.sh; po zmianach zależności odświeżyć: make release && make test-distros BIN=... -->
 
-Stan 2026-12-30, archiwa zbudowane w kontenerach AlmaLinux 9 i Alpine 3.22 (SDK 11.0.101). „Bez pakietów” — czy binarka rusza
-w minimalnym obrazie przed `install-deps.sh` (zwykle brakuje ICU); dalsze kolumny — po instalacji pakietów.
+Stan 2026-12-31 (wersja po 0.1.5, bez ICU), archiwa zbudowane w kontenerach AlmaLinux 9 i Alpine 3.22 (SDK 11.0.101). „Bez pakietów” — czy binarka rusza
+w minimalnym obrazie przed `install-deps.sh`; dalsze kolumny — po instalacji pakietów.
 
 ### x64 (kontenery)
 
 | Obraz | System | libc | Bez pakietów | Pakiety (install-deps --runtime) | validate | show | cert | status |
 |---|---|---|---|---|---|---|---|---|
-| `ubuntu:22.04` | Ubuntu 22.04.5 LTS | 2.35 | ICU | libicu70 libssl3 libxslt1.1 ca-certificates | ok | ok | ok | ok |
-| `ubuntu:24.04` | Ubuntu 24.04.5 LTS | 2.39 | ICU | libicu74 libssl3t64 libxslt1.1 ca-certificates | ok | ok | ok | ok |
-| `ubuntu:26.04` | Ubuntu 26.04.1 LTS | 2.43 | ICU | libicu78 libssl3t64 libxslt1.1 ca-certificates | ok | ok | ok | ok |
-| `debian:12` | Debian GNU/Linux 12 (bookworm) | 2.36 | ICU | libicu72 libssl3 libxslt1.1 ca-certificates | ok | ok | ok | ok |
-| `debian:13` | Debian GNU/Linux 13 (trixie) | 2.41 | ICU | libicu76 libssl3t64 libxslt1.1 ca-certificates | ok | ok | ok | ok |
-| `almalinux:9` | AlmaLinux 9.9 (Chartreuse Bobcat) | 2.34 | ICU | libicu openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
-| `almalinux:10` | AlmaLinux 10.3 (Mauve Lion) | 2.39 | ICU | libicu openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
-| `fedora:latest` | Fedora Linux 45 (Container Image) | 2.44 | ICU | libicu openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
-| `archlinux:latest` | Arch Linux | 2.44 | ok | icu openssl libxslt ca-certificates | ok | ok | ok | ok |
-| `opensuse/tumbleweed` | openSUSE Tumbleweed | 2.44 | ICU | libicu79 libopenssl3 libxslt1 ca-certificates | ok | ok | ok | ok |
-| `alpine:3.22` | Alpine Linux v3.22 | musl 1.2.5 | ICU | icu-libs icu-data-full libssl3 libxslt ca-certificates | ok | ok | ok | ok |
-| `alpine:3.23` | Alpine Linux v3.23 | musl 1.2.5 | ICU | icu-libs icu-data-full libssl3 libxslt ca-certificates | ok | ok | ok | ok |
-| `alpine:3.24` | Alpine Linux v3.24 | musl 1.2.6 | ICU | icu-libs icu-data-full libssl3 libxslt ca-certificates | ok | ok | ok | ok |
-| `alpine:latest` | Alpine Linux v3.25 | musl 1.2.6 | ICU | icu-libs icu-data-full libssl3 libxslt ca-certificates | ok | ok | ok | ok |
+| `ubuntu:22.04` | Ubuntu 22.04.5 LTS | 2.35 | ok | libssl3 libxslt1.1 ca-certificates | ok | ok | ok | ok |
+| `ubuntu:24.04` | Ubuntu 24.04.5 LTS | 2.39 | ok | libssl3t64 libxslt1.1 ca-certificates | ok | ok | ok | ok |
+| `ubuntu:26.04` | Ubuntu 26.04.1 LTS | 2.43 | ok | libssl3t64 libxslt1.1 ca-certificates | ok | ok | ok | ok |
+| `debian:12` | Debian GNU/Linux 12 (bookworm) | 2.36 | ok | libssl3 libxslt1.1 ca-certificates | ok | ok | ok | ok |
+| `debian:13` | Debian GNU/Linux 13 (trixie) | 2.41 | ok | libssl3t64 libxslt1.1 ca-certificates | ok | ok | ok | ok |
+| `almalinux:9` | AlmaLinux 9.9 (Chartreuse Bobcat) | 2.34 | ok | openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
+| `almalinux:10` | AlmaLinux 10.3 (Mauve Lion) | 2.39 | ok | openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
+| `fedora:latest` | Fedora Linux 45 (Container Image) | 2.44 | ok | openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
+| `archlinux:latest` | Arch Linux | 2.44 | ok | openssl libxslt ca-certificates | ok | ok | ok | ok |
+| `opensuse/tumbleweed` | openSUSE Tumbleweed | 2.44 | ok | libopenssl3 libxslt1 ca-certificates | ok | ok | ok | ok |
+| `alpine:3.22` | Alpine Linux v3.22 | musl 1.2.5 | ok | libssl3 libxslt ca-certificates | ok | ok | ok | ok |
+| `alpine:3.23` | Alpine Linux v3.23 | musl 1.2.5 | ok | libssl3 libxslt ca-certificates | ok | ok | ok | ok |
+| `alpine:3.24` | Alpine Linux v3.24 | musl 1.2.6 | ok | libssl3 libxslt ca-certificates | ok | ok | ok | ok |
+| `alpine:latest` | Alpine Linux v3.25 | musl 1.2.6 | ok | libssl3 libxslt ca-certificates | ok | ok | ok | ok |
 
 ### arm64 (kontenery; Arch nie ma oficjalnego obrazu arm64)
 
 | Obraz | System | libc | Bez pakietów | Pakiety (install-deps --runtime) | validate | show | cert | status |
 |---|---|---|---|---|---|---|---|---|
-| `ubuntu:22.04` | Ubuntu 22.04.5 LTS | 2.35 | ICU | libicu70 libssl3 libxslt1.1 ca-certificates | ok | ok | ok | ok |
-| `ubuntu:24.04` | Ubuntu 24.04.5 LTS | 2.39 | ICU | libicu74 libssl3t64 libxslt1.1 ca-certificates | ok | ok | ok | ok |
-| `ubuntu:26.04` | Ubuntu 26.04.1 LTS | 2.43 | ICU | libicu78 libssl3t64 libxslt1.1 ca-certificates | ok | ok | ok | ok |
-| `debian:12` | Debian GNU/Linux 12 (bookworm) | 2.36 | ICU | libicu72 libssl3 libxslt1.1 ca-certificates | ok | ok | ok | ok |
-| `debian:13` | Debian GNU/Linux 13 (trixie) | 2.41 | ICU | libicu76 libssl3t64 libxslt1.1 ca-certificates | ok | ok | ok | ok |
-| `almalinux:9` | AlmaLinux 9.9 (Chartreuse Bobcat) | 2.34 | ICU | libicu openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
-| `almalinux:10` | AlmaLinux 10.3 (Mauve Lion) | 2.39 | ICU | libicu openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
-| `fedora:latest` | Fedora Linux 45 (Container Image) | 2.44 | ICU | libicu openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
-| `opensuse/tumbleweed` | openSUSE Tumbleweed | 2.44 | ICU | libicu79 libopenssl3 libxslt1 ca-certificates | ok | ok | ok | ok |
-| `alpine:3.22` | Alpine Linux v3.22 | musl 1.2.5 | ICU | icu-libs icu-data-full libssl3 libxslt ca-certificates | ok | ok | ok | ok |
-| `alpine:3.23` | Alpine Linux v3.23 | musl 1.2.5 | ICU | icu-libs icu-data-full libssl3 libxslt ca-certificates | ok | ok | ok | ok |
-| `alpine:3.24` | Alpine Linux v3.24 | musl 1.2.6 | ICU | icu-libs icu-data-full libssl3 libxslt ca-certificates | ok | ok | ok | ok |
-| `alpine:latest` | Alpine Linux v3.25 | musl 1.2.6 | ICU | icu-libs icu-data-full libssl3 libxslt ca-certificates | ok | ok | ok | ok |
+| `ubuntu:22.04` | Ubuntu 22.04.5 LTS | 2.35 | ok | libssl3 libxslt1.1 ca-certificates | ok | ok | ok | ok |
+| `ubuntu:24.04` | Ubuntu 24.04.5 LTS | 2.39 | ok | libssl3t64 libxslt1.1 ca-certificates | ok | ok | ok | ok |
+| `ubuntu:26.04` | Ubuntu 26.04.1 LTS | 2.43 | ok | libssl3t64 libxslt1.1 ca-certificates | ok | ok | ok | ok |
+| `debian:12` | Debian GNU/Linux 12 (bookworm) | 2.36 | ok | libssl3 libxslt1.1 ca-certificates | ok | ok | ok | ok |
+| `debian:13` | Debian GNU/Linux 13 (trixie) | 2.41 | ok | libssl3t64 libxslt1.1 ca-certificates | ok | ok | ok | ok |
+| `almalinux:9` | AlmaLinux 9.9 (Chartreuse Bobcat) | 2.34 | ok | openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
+| `almalinux:10` | AlmaLinux 10.3 (Mauve Lion) | 2.39 | ok | openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
+| `fedora:latest` | Fedora Linux 45 (Container Image) | 2.44 | ok | openssl-libs libxslt ca-certificates | ok | ok | ok | ok |
+| `opensuse/tumbleweed` | openSUSE Tumbleweed | 2.44 | ok | libopenssl3 libxslt1 ca-certificates | ok | ok | ok | ok |
+| `alpine:3.22` | Alpine Linux v3.22 | musl 1.2.5 | ok | libssl3 libxslt ca-certificates | ok | ok | ok | ok |
+| `alpine:3.23` | Alpine Linux v3.23 | musl 1.2.5 | ok | libssl3 libxslt ca-certificates | ok | ok | ok | ok |
+| `alpine:3.24` | Alpine Linux v3.24 | musl 1.2.6 | ok | libssl3 libxslt ca-certificates | ok | ok | ok | ok |
+| `alpine:latest` | Alpine Linux v3.25 | musl 1.2.6 | ok | libssl3 libxslt ca-certificates | ok | ok | ok | ok |
 
 ### Maszyny fizyczne i VM (bez instalowania pakietów)
 
@@ -232,7 +233,7 @@ w minimalnym obrazie przed `install-deps.sh` (zwykle brakuje ICU); dalsze kolumn
 | VPS w kontenerze LXC | Ubuntu 22.04 | 2.35 | wszystko działa |
 | hosting współdzielony, bez sudo | RHEL 9 (el9_7) | 2.34 | wszystko działa |
 | VM w chmurze, kontenery LXC | Ubuntu 26.04 / 24.04 | 2.43 / 2.39 | bez libxslt — działa wszystko poza `show` |
-| VPS z minimalnym obrazem | Debian 13 (obraz cloud) | 2.41 | brak ICU — binarka nie rusza |
+| VPS z minimalnym obrazem | Debian 13 (obraz cloud) | 2.41 | 0.1.5: brak ICU — binarka nie rusza; nowsze ICU nie potrzebują |
 | Raspberry Pi 5 | Debian 13, arm64 | 2.41 | wszystko działa; `make test-aot` z E2E: 178/178 |
 
 ### Budowanie ze źródeł (`install-deps.sh --build --yes`, potem `make build test aot`)
