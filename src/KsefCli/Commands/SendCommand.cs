@@ -23,7 +23,6 @@ public static class SendCommand
     // Kody statusu faktury w sesji: 100 przyjęta do przetwarzania, 150 w przetwarzaniu, 200 przyjęta (ma numer KSeF).
     private const int Accepted = 200;
     private static readonly int[] InProgress = [100, 150];
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan PollTimeout = TimeSpan.FromMinutes(5);
 
     // „Sesja tymczasowo niedostępna” (API 2.8.0+): faktury nie przyjęto, MF zaleca nową sesję i ponowienie.
@@ -235,6 +234,14 @@ public static class SendCommand
                         "przerwano w trakcie wysyłki — faktura mogła trafić do KSeF; sprawdź przed ponowną wysyłką"));
                     break;
                 }
+                catch (KsefRateLimitException ex)
+                {
+                    // Krótkie limity przeczekał KsefRetry. Przy długim kończymy wysyłkę: kolejne 429 wydłużyłyby blokadę,
+                    // a po 5 bezpiecznik biblioteki MF odciąłby też pytania o numery już przyjętych faktur.
+                    stop = $"nie wysłano — limit żądań KSeF: {ex.Message}";
+                    results.Add(Failed(index, name, session.Reference, null, ex, ex.Message));
+                    break;
+                }
                 catch (Exception ex) when (IsResponseLost(ex) && CliErrors.Describe(ex) is { } message)
                 {
                     unknown.Add((index, name, session.Reference, xml, ex, message));
@@ -331,11 +338,18 @@ public static class SendCommand
         IKSeFClient ksef, AccessTokenProvider tokens, List<(int Index, string Name, string Session, string Reference)> sent,
         List<SendResult> results, CancellationToken cancellationToken)
     {
+        Polling polling = new();
+        string? limited = null;
         foreach ((int index, string name, string sessionReference, string reference) in sent)
         {
+            if (limited is not null)
+            {
+                results.Add(Uncertain(index, name, sessionReference, reference, limited));
+                continue;
+            }
             try
             {
-                SessionInvoice status = await WaitForStatusAsync(ksef, tokens, sessionReference, reference, cancellationToken);
+                SessionInvoice status = await WaitForStatusAsync(ksef, tokens, sessionReference, reference, polling, cancellationToken);
                 results.Add(new SendResult(
                     index, name, sessionReference, reference,
                     status.Status.Code == Accepted ? status.KsefNumber : null,
@@ -349,6 +363,10 @@ public static class SendCommand
             {
                 // Faktura wysłana, ale statusu nie znamy — numer referencyjny pozwala sprawdzić ją później.
                 results.Add(Uncertain(index, name, sessionReference, reference, $"brak statusu faktury {reference}: {message}"));
+                if (ex is KsefRateLimitException)
+                {
+                    limited = $"brak statusu faktury — limit żądań KSeF: {message}";
+                }
             }
         }
     }
@@ -451,7 +469,7 @@ public static class SendCommand
     }
 
     private static async Task<SessionInvoice> WaitForStatusAsync(
-        IKSeFClient ksef, AccessTokenProvider tokens, string sessionReference, string invoiceReference, CancellationToken cancellationToken)
+        IKSeFClient ksef, AccessTokenProvider tokens, string sessionReference, string invoiceReference, Polling polling, CancellationToken cancellationToken)
     {
         DateTime deadline = DateTime.UtcNow + PollTimeout;
         while (true)
@@ -462,7 +480,7 @@ public static class SendCommand
             {
                 return status;
             }
-            await Task.Delay(PollInterval, cancellationToken);
+            await polling.WaitAsync(cancellationToken);
         }
     }
 }

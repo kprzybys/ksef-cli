@@ -27,7 +27,6 @@ public static partial class UpoCommand
     // nie ma — rozstrzygają liczniki faktur w statusie sesji.
     private const int UpoNotFound = 21178;
 
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan InvoicePollTimeout = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan SessionPollTimeout = TimeSpan.FromMinutes(3);
 
@@ -166,8 +165,9 @@ public static partial class UpoCommand
                 Directory.CreateDirectory(dir);
             }
 
-            foreach (UpoRequest request in requests)
+            for (int index = 0; index < requests.Count; index++)
             {
+                UpoRequest request = requests[index];
                 string label = request.KsefNumber ?? request.SessionReferenceNumber;
                 try
                 {
@@ -231,6 +231,16 @@ public static partial class UpoCommand
                         }
                     }
                 }
+                catch (KsefRateLimitException ex)
+                {
+                    // Krótkie limity przeczekał KsefRetry; przy długim następne żądania tylko wydłużyłyby blokadę.
+                    CliIo.Error($"{label}: {ex.Message}");
+                    if (requests.Count - index - 1 is > 0 and int left)
+                    {
+                        CliIo.Error($"limit żądań KSeF — nie pobrano kolejnych {left} UPO; ponów później.");
+                    }
+                    return 1;
+                }
                 catch (KsefApiException ex)
                 {
                     CliIo.Error($"{label}: {ex.Message}");
@@ -254,6 +264,7 @@ public static partial class UpoCommand
         IKSeFClient ksef, AccessTokenProvider tokens, string ksefNumber, string sessionReference, CancellationToken cancellationToken)
     {
         DateTime deadline = DateTime.UtcNow + InvoicePollTimeout;
+        Polling polling = new();
         while (true)
         {
             try
@@ -281,7 +292,7 @@ public static partial class UpoCommand
                         + $"({pending} faktur sesji {sessionReference} w przetwarzaniu) — spróbuj później.");
                     return null;
                 }
-                await Task.Delay(PollInterval, cancellationToken);
+                await polling.WaitAsync(cancellationToken);
             }
         }
     }
@@ -293,6 +304,7 @@ public static partial class UpoCommand
     private static async Task<SessionStatusResponse?> WaitForSessionUpoAsync(IKSeFClient ksef, AccessTokenProvider tokens, string sessionReference, CancellationToken cancellationToken)
     {
         DateTime deadline = DateTime.UtcNow + SessionPollTimeout;
+        Polling polling = new();
         while (true)
         {
             SessionStatusResponse status = await GetSessionStatusAsync(ksef, tokens, sessionReference, cancellationToken);
@@ -308,7 +320,7 @@ public static partial class UpoCommand
                         + "który ją otworzył, albo po jej wygaśnięciu. UPO pojedynczych faktur są dostępne już teraz (bez --collective).");
                     return null;
                 case SessionClosed when DateTime.UtcNow < deadline:
-                    await Task.Delay(PollInterval, cancellationToken);
+                    await polling.WaitAsync(cancellationToken);
                     break;
                 case SessionClosed:
                     CliIo.Error($"sesja {sessionReference}: zbiorcze UPO niegotowe po {SessionPollTimeout.TotalMinutes:0} min "

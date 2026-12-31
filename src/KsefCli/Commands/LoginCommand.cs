@@ -22,7 +22,6 @@ namespace KsefCli.Commands;
 /// </summary>
 public static partial class LoginCommand
 {
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan PollTimeout = TimeSpan.FromMinutes(2);
 
     public static Command Create(Option<string> envOption)
@@ -296,6 +295,7 @@ public static partial class LoginCommand
     private static async Task WaitForCompletionAsync(IAuthorizationClient authorization, SignatureResponse submission, CancellationToken cancellationToken)
     {
         DateTime deadline = DateTime.UtcNow + PollTimeout;
+        Polling polling = new();
         while (true)
         {
             // GET /auth/{ref} wyłączany 15.06.2027 (biblioteka MF 2.10+: [Obsolete], zamiennik GetAuthStatusRev2Async).
@@ -309,7 +309,7 @@ public static partial class LoginCommand
                 case AuthenticationStatusCodeResponse.AuthenticationSuccess:
                     return;
                 case AuthenticationStatusCodeResponse.AuthenticationInProgress when DateTime.UtcNow < deadline:
-                    await Task.Delay(PollInterval, cancellationToken);
+                    await polling.WaitAsync(cancellationToken);
                     break;
                 default:
                     string details = status.Status.Details is { Count: > 0 } d ? $" ({string.Join("; ", d)})" : "";

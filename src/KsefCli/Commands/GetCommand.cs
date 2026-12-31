@@ -77,6 +77,8 @@ public static class GetCommand
         }
 
         bool failed = false;
+        bool limited = false;
+        int skipped = 0;
         try
         {
             KsefSession session = SessionStore.Resolve(env.Name, nip);
@@ -93,6 +95,12 @@ public static class GetCommand
                     continue;
                 }
 
+                if (limited)
+                {
+                    skipped++;
+                    continue;
+                }
+
                 byte[] xml;
                 try
                 {
@@ -103,6 +111,8 @@ public static class GetCommand
                 {
                     CliIo.Error($"{number}: {ex.Message}");
                     failed = true;
+                    // Krótkie limity przeczekał KsefRetry; przy długim następne żądania tylko wydłużyłyby blokadę.
+                    limited = ex is KsefRateLimitException;
                     continue;
                 }
 
@@ -115,6 +125,10 @@ public static class GetCommand
                     CliIo.WriteFileAtomically(PathFor(dir, number), xml);
                     Console.Out.WriteLine(PathFor(dir, number));
                 }
+            }
+            if (skipped > 0)
+            {
+                CliIo.Error($"limit żądań KSeF — nie pobrano kolejnych {skipped}; ponów później (już pobrane pominę).");
             }
         }
         catch (Exception ex) when (ex is SessionException or KsefApiException or HttpRequestException)
